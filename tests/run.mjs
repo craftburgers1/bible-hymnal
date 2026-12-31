@@ -49,13 +49,11 @@ for (const p of PLANS) { const d = p.make(); assert.equal(d.length, p.len, p.id)
 assert.equal(new Set(PLANS.find((p) => p.id === "year365").make().flat()).size, 1189);
 assert.equal(getPlan("topic:anxiety").make().length, 7); assert.equal(getPlan("topic:x"), undefined);
 
-// 등장 연출 시간표: 어떤 주제든 4초 안에 끝나고, 나머지는 본문 뒤에 나온다
+// 말씀 카드: 긁은 넓이 계산과 열림 시간
 globalThis.addEventListener ??= () => {}; // ui.js가 브라우저 전역을 쓴다
-const { schedule } = await import("../js/reveal.js");
-for (const t of D.topics) for (const rest of [1, 9, 11]) {
-  const s = schedule(D.curated.text[t.d[0]].split(" ").length, rest);
-  assert.ok(s.end >= 2100 && s.end <= 4000, `${t.id} ${rest} ${s.end}`); assert.ok(s.restAt > s.textEnd - 200);
-}
+const { scratchMap, wordStep, T: TM } = await import("../js/stage.js");
+{ const s = scratchMap(330, 500, 34); assert.ok(s(40, 60, 290, 60) < 0.2); let r = 0; for (let y = 30; y < 500; y += 50) r = s(20, y, 310, y); assert.ok(r > 0.9); const z = scratchMap(330, 500, 34); assert.equal(z(99, 99, 99, 99), z(99, 99, 99, 99)); }
+for (const t of D.topics) { const n = D.curated.text[t.d[0]].split(" ").length; assert.ok(350 + (n - 1) * wordStep(n) + TM.word + 450 <= 3100, t.id); }
 
 // 스트릭과 백업 정화
 const T = new Date(2027, 0, 2), days = Object.fromEntries([1, 2, 3].map((i) => [dayKey(addDays(T, -i)), 1]));

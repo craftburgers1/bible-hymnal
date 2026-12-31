@@ -93,6 +93,6 @@ export function rubberBand(scroller, content) {
   const end = () => { content.style.transition = "transform .55s cubic-bezier(.22,1,.36,1)"; content.style.transform = ""; on = false; };
   scroller.addEventListener("touchend", end); scroller.addEventListener("touchcancel", end);
 }
-export async function copyText(t) {
-  try { await navigator.clipboard.writeText(t); toast("복사했어요"); } catch { toast("복사하지 못했어요. 길게 눌러 복사해 주세요"); }
+export async function copyText(t, done = "복사했어요") {
+  try { await navigator.clipboard.writeText(t); toast(done); } catch { toast("복사하지 못했어요. 길게 눌러 복사해 주세요"); }
 }

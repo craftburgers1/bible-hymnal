@@ -4,7 +4,7 @@ import { PLANS, STAGES, getPlan, nextDay } from "./plans.js";
 import { esc, icon } from "./ui.js";
 
 export const HYMN_NOTE = "가사는 저작권이 끝난 1935년판 『신편찬송가』를 오늘날 맞춤법으로 옮긴 것이라, 지금 교회에서 부르는 가사와 조금 다를 수 있어요.";
-const TOPIC = (id) => D.topics.find((t) => t.id === id);
+export const TOPIC = (id) => D.topics.find((t) => t.id === id);
 export const HYMN = (id) => D.hymns.find((h) => h.id === id);
 const dayNo = () => Math.floor(addDays(new Date(), 0).getTime() / 864e5 + 0.5);
 export const todayRef = () => D.curated.daily[dayNo() % D.curated.daily.length];
@@ -14,21 +14,21 @@ const searchBtn = `<button class="ic" data-a="search" aria-label="성경·찬송
 const backBtn = (h) => `<a class="ic" href="${h}" aria-label="돌아가기">${icon("left")}</a>`;
 
 export const hymnRow = (h, why = "") => `<a class="row hymn" href="#/hymn/${h.id}"><b class="no">${h.n}</b><span class="grow"><strong>${esc(h.t)}</strong><small>${esc(why || h.v[0][0] + " " + (h.v[0][1] || ""))}</small></span>${icon("right")}</a>`;
-export async function verseCard(r, extra = "") {
-  return `<div class="verse"><p class="scr">${esc(await refText(r))}</p><div class="vfoot"><a class="ref" href="${refHash(r)}">${refName(r)} ${icon("right")}</a><span>${extra}<button class="mini" data-a="card" data-r="${r}" aria-label="${refName(r)} 말씀 카드 만들기">${icon("card")}카드</button></span></div></div>`;
+export async function verseCard(r, card = true) {
+  return `<div class="verse"><p class="scr">${esc(await refText(r))}</p><div class="vfoot"><a class="ref" href="${refHash(r)}">${refName(r)} ${icon("right")}</a>${card ? `<button class="mini" data-a="card" data-r="${r}" aria-label="${refName(r)} 말씀 카드 만들기">${icon("card")}카드</button>` : ""}</div></div>`;
 }
 
-export async function answerHTML(t, { compact = false } = {}) {
-  const refs = t.d.slice(0, compact ? 1 : 3);
-  const verses = (await Promise.all(refs.map((r) => verseCard(r)))).join("");
-  const plan = `topic:${t.id}`;
-  if (compact) return `<article class="answer"><p class="q">“${esc(t.q)}”</p><p class="a">${esc(t.a)}</p>${verses}${hymnRow(HYMN(t.h[0]))}</article>`;
-  return `<article class="answer"><p class="q">“${esc(t.q)}”</p><p class="a">${esc(t.a)}</p>${verses}
-  <div class="medit"><small>한 줄 묵상</small><p>${esc(t.m)}</p></div>
+const sample = async (t) => `<article class="answer"><p class="q">“${esc(t.q)}”</p><p class="a">${esc(t.a)}</p>${await verseCard(t.d[0])}${hymnRow(HYMN(t.h[0]))}</article>`;
+// 말씀 카드의 뒷면
+export async function backHTML(t, also = []) {
+  const plan = `topic:${t.id}`, near = also.map(TOPIC).filter(Boolean);
+  return `<p class="a">${esc(t.a)}</p><div class="medit"><small>한 줄 묵상</small><p>${esc(t.m)}</p></div>
+  <h3>더 읽을 말씀</h3>${(await Promise.all(t.d.slice(1, 3).map((r) => verseCard(r, false)))).join("")}
   <h3>함께 부를 찬송</h3><div class="list">${t.h.slice(0, 2).map((id) => hymnRow(HYMN(id))).join("")}</div>
   <div class="pray"><small>짧은 기도</small><p>${esc(t.p)}</p></div>
   <a class="btn wide" href="#/plan/${plan}">${S.plans[plan] ? "7일 묵상 이어 가기" : "이 마음으로 7일 묵상 시작"}</a>
-  <p class="fine">미리 준비해 둔 안내예요. 목회 상담이나 의료·법률 상담을 대신하지 않아요.</p></article>`;
+  ${near.length ? `<h3>혹시 이런 마음도 있나요?</h3><div class="chips">${near.map((n) => `<a class="chip" href="#/ask/${n.id}">${esc(n.label)}</a>`).join("")}</div>` : ""}
+  <p class="fine">성경전서 개역한글판(1961) · 대한성서공회<br>미리 준비해 둔 안내예요. 목회 상담이나 의료·법률 상담을 대신하지 않아요.</p>`;
 }
 export function crisisHTML(why) {
   const life = why === "life";
@@ -44,10 +44,10 @@ export async function today() {
   const h = new Date().getHours(), n = streak(S.days), t = D.topics[0], r = todayRef();
   const hi = h < 5 ? "고요한 밤이에요" : h < 11 ? "좋은 아침이에요" : h < 17 ? "평안한 오후예요" : h < 21 ? "수고한 저녁이에요" : "하루 끝, 쉬어 가요";
   const date = new Date().toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
-  const chips = ["anxiety", "tired", "sleep", "lonely", "money", "thanks"].map((id, i) => `<button class="chip" data-a="demo" data-t="${id}" aria-pressed="${i === 0}">${esc(TOPIC(id).q)}</button>`).join("");
+  const chips = ["anxiety", "tired", "sleep", "lonely", "money", "thanks"].map((id) => `<a class="chip" href="#/ask/${id}">${esc(TOPIC(id).q)}</a>`).join("");
   const askCard = S.seen
-    ? `<section class="card askcard"><h2>오늘 마음은 어떠세요?</h2>${askForm()}<div class="chips scroll">${chips.replace('aria-pressed="true"', 'aria-pressed="false"')}</div><div id="demo" aria-live="polite"></div></section>`
-    : `<section class="card hero"><h2>마음을 말하면,<br>말씀이 옵니다</h2><p class="sub">눌러 보세요. 바로 답해 드려요.</p><div class="chips scroll">${chips}</div><div id="demo" aria-live="polite">${await answerHTML(t, { compact: true })}</div>${askForm()}<button class="btn wide" data-a="seen">시작하기</button><p class="fine">광고 없음 · 로그인 없음 · 기록은 이 기기에만 저장</p></section>`;
+    ? `<section class="card askcard"><h2>오늘 마음은 어떠세요?</h2>${askForm()}<div class="chips scroll">${chips}</div><div id="demo" aria-live="polite"></div></section>`
+    : `<section class="card hero"><h2>마음을 말하면,<br>말씀이 옵니다</h2><p class="sub">눌러 보세요. 말씀 카드로 답해 드려요.</p><div class="chips scroll">${chips}</div><div id="demo" aria-live="polite">${await sample(t)}</div>${askForm()}<button class="btn wide" data-a="seen">시작하기</button><p class="fine">광고 없음 · 로그인 없음 · 기록은 이 기기에만 저장</p></section>`;
   const active = Object.keys(S.plans).map((id) => ({ p: getPlan(id), rec: S.plans[id] })).filter((x) => x.p && nextDay(x.p, x.rec));
   const l = S.last;
   return head(`<small>${date}</small>${hi}`, `${searchBtn}<button class="ic" data-a="theme" aria-label="밝기 바꾸기">${icon("moon")}</button>`) + `
@@ -132,10 +132,7 @@ export function hymn(id) {
 export const askView = () => head("묻기") + `
   <section class="card hero"><h2>어떤 마음이든 괜찮아요</h2><p class="sub">적은 내용은 저장하거나 보내지 않아요.</p>${askForm()}<div id="ans" aria-live="polite"></div></section>
   <h2 class="sec">이런 마음인가요?</h2><div class="chips">${D.topics.map((t) => `<a class="chip" href="#/ask/${t.id}">${esc(t.label)}</a>`).join("")}</div>`;
-export async function askTopic(id) {
-  const t = TOPIC(id);
-  return head(t ? esc(t.label) : "묻기", "", backBtn("#/ask")) + (t ? `<section class="card">${await answerHTML(t)}</section>` : '<div class="empty"><p>찾을 수 없는 주제예요.</p></div>');
-}
+export const askMissing = () => head("묻기", "", backBtn("#/ask")) + '<div class="empty"><p>찾을 수 없는 주제예요.</p></div>';
 export const noneHTML = (q, near) => `<article class="answer"><p class="a">딱 맞는 답을 찾지 못했어요. 조금 다르게 적어 보거나, 가까운 마음을 골라 주세요.</p><div class="chips">${near.map((t) => `<a class="chip" href="#/ask/${t.id}">${esc(t.label)}</a>`).join("")}</div><button class="btn soft wide" data-a="search" data-q="${esc(q)}">성경 본문에서 찾아보기</button></article>`;
 
 // ── 나의 길 ──

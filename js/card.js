@@ -52,12 +52,50 @@ export async function openCard(r, { wall = false, dark = false } = {}) {
   $("#ct", el).onclick = (e) => { const b = e.target.closest("button"); if (b) { theme = b.dataset.t; press("#ct", b); paint(); } };
   const blob = () => new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error("canvas"))), "image/png"));
   const name = `말씀카드_${ref.replace(/[: ]/g, "_")}.png`;
-  const down = async () => { const u = URL.createObjectURL(await blob()), a = Object.assign(document.createElement("a"), { href: u, download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); toast("이미지를 저장했어요"); };
-  $("#csave", el).onclick = () => down().catch(() => toast("이미지를 만들지 못했어요"));
+  $("#csave", el).onclick = () => blob().then((b) => saveImage(b, name)).catch(() => toast("이미지를 만들지 못했어요"));
   $("#cshare", el).onclick = async () => {
-    try {
-      const f = new File([await blob()], name, { type: "image/png" });
-      if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else await down();
-    } catch (e) { if (e.name !== "AbortError") toast("공유하지 못했어요. 이미지 저장을 눌러 주세요"); }
+    try { await shareImage(await blob(), name); } catch (e) { if (e.name !== "AbortError") toast("공유하지 못했어요. 이미지 저장을 눌러 주세요"); }
   };
+}
+export function saveImage(blob, name) {
+  const u = URL.createObjectURL(blob);
+  Object.assign(document.createElement("a"), { href: u, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+  toast("이미지를 저장했어요");
+}
+// 파일 공유를 못 하는 브라우저면 저장으로 대신하고 false를 돌려준다
+export async function shareImage(blob, name, text) {
+  const files = [new File([blob], name, { type: "image/png" })];
+  if (!navigator.canShare?.({ files })) { saveImage(blob, name); return false; }
+  await navigator.share(text ? { files, text } : { files });
+  return true;
+}
+
+// 묻기 카드 앞면을 1080×1920 그림으로. 화면의 카드와 같은 무대, 같은 종이.
+export async function drawAnswer(text, ref) {
+  await document.fonts?.load('40px "BH Serif"', text + ref).catch(() => {});
+  const W = 1080, H = 1920, cv = document.createElement("canvas"), x = cv.getContext("2d");
+  cv.width = W; cv.height = H;
+  const rad = (cx, cy, r, stops) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); stops.forEach(([p, c]) => g.addColorStop(p, c)); x.fillStyle = g; };
+  rad(W / 2, 860, 1250, [[0, "#4a3f31"], [0.45, "#26221c"], [1, "#12100d"]]); x.fillRect(0, 0, W, H);
+  rad(W / 2, 860, 800, [[0, "#d3b48340"], [1, "#d3b48300"]]); x.fillRect(0, 0, W, H);
+  const cw = 860, ch = 1290, l = (W - cw) / 2, t = 290;
+  x.save(); x.shadowColor = "#000000a0"; x.shadowBlur = 90; x.shadowOffsetY = 40;
+  const paper = x.createLinearGradient(l, t, l + cw, t + ch); paper.addColorStop(0, "#fbf6ea"); paper.addColorStop(1, "#ecdcbc");
+  x.fillStyle = paper; x.beginPath(); x.roundRect(l, t, cw, ch, 56); x.fill(); x.restore();
+  x.save(); x.beginPath(); x.roundRect(l, t, cw, ch, 56); x.clip();
+  for (let i = 0; i < 9000; i++) { x.fillStyle = i % 2 ? "#7a5d330d" : "#ffffff24"; x.fillRect(l + Math.random() * cw, t + Math.random() * ch, 2, 2); }
+  x.restore();
+  x.strokeStyle = "#c9ab7a"; x.lineWidth = 3; x.beginPath(); x.roundRect(l + 30, t + 30, cw - 60, ch - 60, 36); x.stroke();
+  x.lineWidth = 1.5; x.beginPath(); x.roundRect(l + 42, t + 42, cw - 84, ch - 84, 28); x.stroke();
+  x.fillStyle = "#b08d55"; x.fillRect(W / 2 - 2, t + 100, 4, 64); x.fillRect(W / 2 - 18, t + 117, 36, 4);
+  x.textAlign = "center"; x.textBaseline = "middle";
+  const top = t + 210, room = ch - 420;
+  let fs = 74, lines, lh;
+  do { fs -= 2; x.font = `${fs}px ${FONT}`; lines = wrap(x, text, cw - 190); lh = fs * 1.72; } while (lines.length * lh > room && fs > 24);
+  x.fillStyle = "#2b2318";
+  lines.forEach((s, i) => x.fillText(s, W / 2, top + (room - lines.length * lh) / 2 + lh / 2 + i * lh));
+  x.fillStyle = "#7d6136"; x.font = `40px ${FONT}`; x.fillText(ref, W / 2, t + ch - 130);
+  x.fillStyle = "#c9ab7a99"; x.font = `24px ${FONT}`; x.fillText("성경전서 개역한글판 · 대한성서공회", W / 2, H - 200);
+  return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error("canvas"))), "image/png"));
 }

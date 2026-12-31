@@ -115,7 +115,10 @@ export function openStage({ text, ref, back, opened, onOpen, onBack }) {
     // 단추에 초점이 있으면 그 단추가 스스로 처리한다
     else if ((e.key === "Enter" || e.key === " ") && !e.repeat && !e.target.closest?.("#stage button, #stage a") && state !== "open") { e.preventDefault(); act(); }
   });
-  on(front, "click", () => { if (state !== "veil" && !String(getSelection())) act(); });
+  // 베일을 연 그 손짓의 click이 곧바로 '건너뛰기'로 이어지지 않게 한다
+  let opening = false;
+  on(front, "pointerdown", () => { opening = state === "veil"; }, { capture: true });
+  on(front, "click", () => { if (!opening && !String(getSelection())) act(); });
   const name = `말씀카드_${ref.replace(/[: ]/g, "_")}.png`, words1 = `${text}\n${ref} (개역한글)`;
   on(q("#ssave"), "click", async () => { try { await saveImage(await blob, name); } catch { blob = drawAnswer(text, ref); toast("이미지를 만들지 못했어요. 다시 눌러 주세요"); } });
   on(q("#sshare"), "click", async () => {
@@ -132,6 +135,7 @@ export function openStage({ text, ref, back, opened, onOpen, onBack }) {
   front.setAttribute("aria-hidden", "true");
   st.className = "veil";
   cx = paintFoil(foil);
+  cx.globalCompositeOperation = "destination-out"; cx.lineCap = "round"; // 여기서부터는 지우기만 한다
   scratch = scratchMap(foil.clientWidth, foil.clientHeight, 34);
   q(".s-glow").querySelectorAll("i").forEach((d, i) => {
     const a = i * Math.PI / 4 + 0.3, r = 150 + (i % 3) * 30;
@@ -145,7 +149,6 @@ export function openStage({ text, ref, back, opened, onOpen, onBack }) {
   on(foil, "pointermove", (e) => {
     if (!last || state !== "veil") return;
     const x = e.offsetX, y = e.offsetY;
-    cx.globalCompositeOperation = "destination-out"; cx.lineCap = "round";
     for (const [lw, a] of [[70, 0.25], [54, 0.45], [38, 1]]) { cx.lineWidth = lw; cx.strokeStyle = `rgba(0,0,0,${a})`; cx.beginPath(); cx.moveTo(last.x, last.y); cx.lineTo(x, y); cx.stroke(); }
     ratio = scratch(last.x, last.y, x, y); last = at = { x, y };
     if (ratio >= OPEN_AT) openCard();

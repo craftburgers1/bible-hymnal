@@ -37,7 +37,7 @@ export function openSheet(html, { full = false, label = "", onClose, cls = "" } 
   o.innerHTML = `<div class="scrim" data-a="close"></div><section class="sheet ${full ? "full" : ""} ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1">${full ? "" : '<div class="grab"></div>'}<div class="sheet-in">${html}</div></section>`;
   o.classList.add("on");
   document.body.classList.add("locked");
-  for (const id of ["#main", "#tabs", "#pill"]) $(id).inert = true;
+  for (const id of ["#main", "#tabs"]) $(id).inert = true;
   current = { back, onClose };
   if (!history.state?.sheet) history.pushState({ sheet: 1 }, "");
   const el = $(".sheet", o);
@@ -51,7 +51,7 @@ export function closeSheet(instant) {
   current = null;
   const o = $("#overlay");
   document.body.classList.remove("locked");
-  for (const id of ["#main", "#tabs", "#pill"]) $(id).inert = false;
+  for (const id of ["#main", "#tabs"]) $(id).inert = false;
   onClose?.();
   o.classList.remove("on");
   if (instant || calm()) o.innerHTML = "";

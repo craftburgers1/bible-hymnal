@@ -30,6 +30,9 @@ assert.equal(cho("창세기"), "ㅊㅅㄱ");
 // 찬송
 assert.equal(findHymns("369")[0].t, "죄짐 맡은 우리 구주");
 assert.equal(findHymns("ㅈㅈㅁㅇ")[0].n, 369);
+assert.deepEqual(findHymns("354"), []); assert.equal(findHymns("382장")[0].t, "너 근심 걱정 말아라"); // 1935년판 번호로는 찾지 않는다
+assert.equal(new Set(D.hymns.map((h) => h.n)).size, D.hymns.length);
+assert.deepEqual(findHymns("ㅊㅅㄱ"), []); assert.ok(findHymns("ㅁㅇ").some((h) => h.t.includes("맡은"))); assert.equal(findHymns("ㅈㅈㅁ")[0].n, 369); assert.ok(findHymns("ㄷㅂㄱㅂㄱ").some((h) => h.n === 338));
 assert.ok(findHymns("돌베개 베고").some((h) => h.n === 338));
 for (const h of D.hymns) { assert.ok(h.by && h.life && h.r.length && h.th.length, h.t); h.r.forEach((r) => assert.ok(readRef(r).b, r)); }
 // 모든 장에 추천이 나온다

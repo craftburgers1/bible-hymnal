@@ -89,13 +89,13 @@ export async function bible(b, c) {
     const no = into[v] ? `${v}-${Math.max(...into[v])}` : v;
     return `<p class="v${S.hl[id] ? ` hl-${S.hl[id]}` : ""}" id="v${v}" data-v="${v}" role="button" tabindex="0"><sup>${no}</sup><span class="t">${gloss(t, seen)}</span>${S.bm[id] ? `<i class="flag" aria-label="책갈피">${icon("mark")}</i>` : ""}${S.memo[id] ? `<i class="flag" aria-label="메모 있음">${icon("pen")}</i>` : ""}</p>`;
   }).join("");
-  const html = head(`<button class="pick" data-a="picker" aria-label="${chName(b, c)}, 다른 곳 고르기">${chName(b, c)} ${icon("down")}</button>`, `${searchBtn}<button class="ic" data-a="type" aria-label="글자 설정">${icon("type")}</button><button class="ic" data-a="worship" aria-label="예배 모드">${icon("stage")}</button>`) + `
+  return head(`<button class="pick" data-a="picker" aria-label="${chName(b, c)}, 다른 곳 고르기">${chName(b, c)} ${icon("down")}</button>`, `${searchBtn}<button class="ic" data-a="type" aria-label="글자 설정">${icon("type")}</button><button class="ic" data-a="worship" aria-label="예배 모드">${icon("stage")}</button>`) + `
+  <a class="tune" href="#/hymn/${rec[0].h.id}">${icon("note")}<span>이 장과 통하는 찬송 · <b>${esc(rec[0].h.t)}</b></span>${icon("right")}</a>
   <article class="scripture ${S.set.serif ? "serif" : ""}" style="--fs:${S.set.fs}px;--lh:${S.set.lh}">${vs}</article>
   <button class="btn wide ${S.read[key] ? "done" : ""}" data-a="read" data-k="${key}">${S.read[key] ? `${icon("check")}읽은 장이에요` : "이 장을 다 읽었어요"}</button>
   <nav class="two pn">${pv ? `<a class="btn soft" href="#/bible/${pv[0]}/${pv[1]}">${icon("left")}${chName(...pv)}</a>` : "<span></span>"}${nx ? `<a class="btn soft" href="#/bible/${nx[0]}/${nx[1]}">${chName(...nx)}${icon("right")}</a>` : "<span></span>"}</nav>
   <section id="linked"><h2 class="sec">이 말씀과 함께 부를 찬송</h2><div class="card list">${rec.map((x) => hymnRow(x.h, x.why)).join("")}</div></section>
   <p class="fine src">성경전서 개역한글판(1961) · 대한성서공회</p>`;
-  return { html, pill: rec[0].h };
 }
 
 // ── 찬송 ──
@@ -105,10 +105,11 @@ export function hymnList(q, th) {
   l = [...findHymns(q, l)];
   if (!q) l.sort((a, b) => a.n - b.n);
   if (l.length) return `<p class="fine cnt">${l.length}곡</p><div class="card list">${l.map((h) => hymnRow(h)).join("")}</div>`;
-  if (/^\d+\s*장?$/.test(q.trim())) return `<div class="empty"><p>${esc(q)}장은 아직 실려 있지 않아요.</p><p>저작권이 끝난 것이 확인된 곡부터 ${D.hymns.length}곡을 담았어요.</p></div>`;
+  if (/^\d+\s*장?$/.test(q.trim())) return `<div class="empty"><p>${parseInt(q, 10)}장은 아직 실려 있지 않아요.</p></div>`;
   return `<div class="empty"><p>${th === "즐겨찾기" && !q ? "마음에 드는 찬송에서 하트를 눌러 보세요." : "찾는 찬송이 없어요. 제목의 첫소리만 써도 돼요. 예: ㅈㅈㅁㅇ"}</p></div>`;
 }
 export const hymns = () => head("찬송", `<button class="ic" data-a="worship" aria-label="예배 모드">${icon("stage")}</button>`) + `
+  <p class="fine hnote">저작권이 끝난 것을 확인한 ${D.hymns.length}곡만 실려 있어요.</p>
   <label class="field">${icon("search")}<input id="hq" type="search" autocomplete="off" placeholder="장 번호, 제목, 가사, 초성 ㅈㅈㅁㅇ" aria-label="찬송 찾기"></label>
   <div class="chips scroll" id="hth">${["즐겨찾기", ...TH].map((t) => `<button class="chip" data-a="theme-h" data-t="${t}" aria-pressed="false">${t}</button>`).join("")}</div>
   <div id="hlist">${hymnList("", "")}</div><p class="fine src">큰 숫자는 지금 쓰는 새찬송가의 장 번호예요. ${HYMN_NOTE}</p>`;
@@ -150,7 +151,7 @@ export function me() {
   <h2 class="sec">설정</h2><div class="card list">
     <div class="row"><span class="grow"><strong>화면 색</strong></span><div class="seg">${[["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]].map(([k, l]) => `<button data-a="set-theme" data-t="${k}" aria-pressed="${S.set.theme === k}">${l}</button>`).join("")}</div></div>
     <button class="row" data-a="type"><span class="grow"><strong>글자 크기와 줄 간격</strong></span>${icon("right")}</button>
-    <button class="row" data-a="offline"><span class="grow"><strong>성경 전체를 이 기기에 저장</strong><small id="off">인터넷 없이도 읽기 · 약 1.5MB</small></span>${icon("down")}</button>
+    <button class="row" data-a="offline"><span class="grow"><strong>성경 전체를 이 기기에 저장</strong><small id="off">인터넷 없이도 읽기 · 저장 공간 약 4.5MB (내려받기 약 1.3MB)</small></span>${icon("down")}</button>
     <button class="row" data-a="export"><span class="grow"><strong>내 기록 백업 파일 만들기</strong><small>기기를 바꾸거나 브라우저를 비우기 전에</small></span>${icon("share")}</button>
     <label class="row"><span class="grow"><strong>백업 파일 불러오기</strong><small>지금 기록을 백업 내용으로 바꿔요</small></span><input id="imp" class="vh" type="file" accept="application/json,.json">${icon("down")}</label></div>
   <h2 class="sec">출처와 저작권</h2><div class="card about"><p><b>성경</b> 성경전서 개역한글판(1961), 대한성서공회. 저작재산권 보호기간이 2011년 12월 31일 끝났습니다. 본문은 바꾸지 않았습니다.</p><p><b>찬송</b> 『신편찬송가』(1935) 가운데 원작자의 저작권 만료를 확인한 ${D.hymns.length}곡. 원문 출처는 위키문헌입니다.</p><p><b>관련 구절</b> OpenBible.info (CC BY 4.0). 성구 표기를 개역한글판에 맞추고 상위 6개만 담았습니다.</p><p><b>개인정보</b> 회원가입, 광고, 추적이 없습니다. 모든 기록은 이 기기에만 저장됩니다.</p></div>`;

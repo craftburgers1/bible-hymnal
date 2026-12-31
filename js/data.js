@@ -31,9 +31,17 @@ export const cho = (s) => [...s].map((c) => {
   return i >= 0 && i < 11172 ? CHO[Math.floor(i / 588)] : c;
 }).join("");
 export const isCho = (s) => /^[ㄱ-ㅎ\s]+$/.test(s);
-export function textMatch(hay, q) {
-  const nq = splitJamo(q).replace(/\s/g, ""), nh = hay.replace(/\s/g, "");
-  return !!nq && (isCho(nq) ? cho(nh).includes(nq) : nh.includes(nq));
+export function textMatch(hay, q, whole = false) {
+  const nq = splitJamo(q).replace(/\s/g, "");
+  if (!nq) return false;
+  if (!isCho(nq)) return hay.replace(/\s/g, "").includes(nq);
+  // 초성은 낱말 첫소리에서 시작해야 한다. whole이면 낱말 끝에서 끝나야 한다(긴 가사에서 우연히 걸리는 것을 막음).
+  const words = cho(hay).split(/\s+/).filter(Boolean);
+  return words.some((_, i) => {
+    if (!whole) return words.slice(i).join("").startsWith(nq);
+    let t = "";
+    return words.slice(i).some((w) => (t += w) === nq);
+  });
 }
 
 // ── 성구 해석: "롬 8:28", "요3:16", "시편 23편", "ㅊㅅㄱ 1" ──
@@ -66,7 +74,8 @@ export const refHash = (r) => { const { b, c, v } = typeof r === "string" ? read
 export async function refText(r) {
   if (typeof r === "string" && D.curated.text[r]) return D.curated.text[r];
   const { b, c, v, to } = typeof r === "string" ? readRef(r) : r;
-  return (await chapter(b, c)).v.slice(v - 1, to || v).filter(Boolean).join(" ");
+  const ch = await chapter(b, c), from = ch.m?.[v] || v; // 앞 절에 합쳐진 절이면 본문이 있는 절부터
+  return ch.v.slice(from - 1, to || v).filter(Boolean).join(" ");
 }
 
 // ── 찬송 검색 ──
@@ -74,9 +83,10 @@ export function findHymns(q, hymns = D.hymns) {
   q = q.trim();
   if (!q) return hymns;
   const n = q.match(/^(\d+)\s*장?$/);
-  if (n) return hymns.filter((h) => h.n === +n[1] || h.id === +n[1]);
+  if (n) return hymns.filter((h) => h.n === +n[1]);
   const title = hymns.filter((h) => textMatch(h.t, q) || textMatch(h.m, q));
-  const body = hymns.filter((h) => !title.includes(h) && [...h.v, h.c || []].some((v) => textMatch(v.join(""), q)));
+  // 세 글자 이하 초성은 가사 어디에나 우연히 있으므로 제목에서만 찾는다.
+  const body = isCho(splitJamo(q)) && splitJamo(q).replace(/\s/g, "").length < 4 ? [] : hymns.filter((h) => !title.includes(h) && [...h.v, h.c || []].some((v) => textMatch(v.join(" "), q, true)));
   return [...title, ...body];
 }
 

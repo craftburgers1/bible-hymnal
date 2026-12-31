@@ -7,7 +7,7 @@ import { openCard } from "./card.js";
 import { openWorship } from "./worship.js";
 import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, copyText, calm } from "./ui.js";
 
-const main = $("#main"), view = $("#view"), pill = $("#pill");
+const main = $("#main"), view = $("#view");
 const TABS = [["today", "오늘", "sun"], ["bible", "성경", "book"], ["hymns", "찬송", "note"], ["ask", "묻기", "chat"], ["me", "나의 길", "path"]];
 const TAB_OF = { hymn: "hymns", plan: "me", table: "me", notes: "me" };
 let booting = false, here = { b: 0, c: 0, h: 0 }, seq = 0;
@@ -48,11 +48,9 @@ async function route({ keep = false } = {}) {
   }
   if (my !== seq) return;
   here = h;
-  view.innerHTML = out.html || out;
+  view.innerHTML = out;
   const tab = TAB_OF[p] || (TABS.some((t) => t[0] === p) ? p : "today");
   $$("#tabs a").forEach((x) => (x.dataset.t === tab ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
-  pill.hidden = !out.pill;
-  if (out.pill) pill.innerHTML = `<a href="#/hymn/${out.pill.id}">${icon("note")}<span><small>이 장과 통하는 찬송</small>${esc(out.pill.t)}</span></a>`;
   if (keep) main.scrollTop = y;
   else {
     if (!calm()) { view.classList.remove("in"); void view.offsetWidth; view.classList.add("in"); }
@@ -142,8 +140,14 @@ function searchSheet(q0 = "") {
     const q = inp.value.trim();
     if (!q) { box.innerHTML = `<div class="tips"><p>이렇게 찾아보세요</p><div class="chips">${["롬 8:28", "요3:16", "ㅊㅅㄱ", "시편 23편", "죄짐 맡은", "ㅈㅈㅁㅇ", "마음이 불안해", "사랑은 오래 참고"].map((x) => `<button class="chip" data-q="${x}">${x}</button>`).join("")}</div></div>`; return; }
     const refs = parseRef(q).slice(0, 8), hy = /^\D{0,1}$/.test(q) ? [] : findHymns(q).slice(0, 6), tp = match(q).slice(0, 2);
-    box.innerHTML = sec("성경으로 바로 가기", refs.map((r) => row(refHash(r), refName(r), "")).join("")) + sec("이런 마음이라면", tp.map((x) => row(`#/ask/${x.t.id}`, esc(x.t.label), x.t.a)).join("")) + sec("찬송", hy.map((h) => V.hymnRow(h)).join(""))
+    box.innerHTML = sec("성경으로 바로 가기", refs.map((r, i) => `<a class="row" href="${refHash(r)}"><span class="grow"><strong>${refName(r)}</strong><small class="one" data-pv="${i}">&nbsp;</small></span>${icon("right")}</a>`).join("")) + sec("이런 마음이라면", tp.map((x) => row(`#/ask/${x.t.id}`, esc(x.t.label), x.t.a)).join("")) + sec("찬송", hy.map((h) => V.hymnRow(h)).join(""))
       + (!isCho(splitJamo(q)) && q.length > 1 && !/\d/.test(q) ? `<button class="btn soft wide" id="full">성경 본문에서 “${esc(q)}” 찾기</button><div id="fr"></div>` : "") || '<div class="empty"><p>찾은 것이 없어요.</p></div>';
+    if (/^\d+\s*장?$/.test(q) && !hy.length) box.innerHTML = `<div class="empty"><p>${parseInt(q, 10)}장은 아직 실려 있지 않아요.</p></div>`;
+    const my = run;
+    refs.forEach(async (r, i) => {
+      const t = await refText({ ...r, v: r.v || 1 }).catch(() => ""), el = my === run && $(`[data-pv="${i}"]`, box);
+      if (el) el.textContent = t; // 못 불러오면 이름만 남긴다
+    });
   };
   const full = async () => {
     const q = inp.value.trim(), my = ++run, hits = [], fr = $("#fr", box);

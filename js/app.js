@@ -1,0 +1,323 @@
+import { S, save, onSaveFail, replaceAll, markDay, dayKey } from "./store.js";
+import { D, loadCore, chapter, xref, parseRef, refName, refHash, refText, readRef, chName, findHymns, hymnsFor, isCho, splitJamo, searchBible } from "./data.js";
+import { ask, match } from "./ask.js";
+import * as V from "./views.js";
+import { getPlan } from "./plans.js";
+import { openCard } from "./card.js";
+import { openWorship } from "./worship.js";
+import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, copyText, calm } from "./ui.js";
+
+const main = $("#main"), view = $("#view"), pill = $("#pill");
+const TABS = [["today", "오늘", "sun"], ["bible", "성경", "book"], ["hymns", "찬송", "note"], ["ask", "묻기", "chat"], ["me", "나의 길", "path"]];
+const TAB_OF = { hymn: "hymns", plan: "me", table: "me", notes: "me" };
+let here = { b: 0, c: 0, h: 0 }, seq = 0;
+
+// ── 테마 ──
+function applyTheme() {
+  const t = S.set.theme === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : S.set.theme;
+  document.documentElement.dataset.theme = t;
+  $('meta[name="theme-color"]').content = t === "dark" ? "#1e1c18" : "#faf7f2";
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+const isDark = () => document.documentElement.dataset.theme === "dark";
+
+// ── 화면 전환 ──
+async function route({ keep = false } = {}) {
+  const my = ++seq, y = main.scrollTop;
+  const [name = "today", ...a] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent).filter((x, i) => x || i);
+  const p = name || "today";
+  let out, h = { b: 0, c: 0, h: 0 }, target = 0;
+  try {
+    if (p === "bible") {
+      let [b, c, v] = a.map(Number);
+      if (!D.books[b - 1]?.v[c - 1]) { const l = S.last; [b, c, v] = l && D.books[l.b - 1]?.v[l.c - 1] ? [l.b, l.c, l.v] : [43, 1, 0]; history.replaceState(null, "", `#/bible/${b}/${c}${v > 1 ? `/${v}` : ""}`); }
+      out = await V.bible(b, c); h = { b, c, h: 0 }; target = v > 1 || a[2] ? v : 0;
+      if (my === seq && !keep) { S.last = { b, c, v: target || 1 }; save(); }
+    } else if (p === "hymns") out = V.hymns();
+    else if (p === "hymn") { out = V.hymn(+a[0]); h.h = V.HYMN(+a[0]) ? +a[0] : 0; }
+    else if (p === "ask") out = a[0] ? await V.askTopic(a[0]) : V.askView();
+    else if (p === "me") out = V.me();
+    else if (p === "plan") out = await V.plan(a[0] || "");
+    else if (p === "table") out = V.table();
+    else if (p === "notes") out = await V.notes(a[0]);
+    else out = await V.today();
+  } catch (e) {
+    console.warn("화면을 불러오지 못함:", e.message);
+    out = `<div class="empty"><p>말씀을 불러오지 못했어요.</p><p>인터넷 연결을 확인하고 다시 눌러 주세요.</p><button class="btn" data-a="retry">다시 시도</button></div>`;
+  }
+  if (my !== seq) return;
+  here = h;
+  view.innerHTML = out.html || out;
+  const tab = TAB_OF[p] || (TABS.some((t) => t[0] === p) ? p : "today");
+  $$("#tabs a").forEach((x) => (x.dataset.t === tab ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
+  pill.hidden = !out.pill;
+  if (out.pill) pill.innerHTML = `<a href="#/hymn/${out.pill.id}">${icon("note")}<span><small>이 장과 통하는 찬송</small>${esc(out.pill.t)}</span></a>`;
+  if (keep) main.scrollTop = y;
+  else {
+    if (!calm()) { view.classList.remove("in"); void view.offsetWidth; view.classList.add("in"); }
+    main.scrollTop = 0;
+    const el = target && $(`#v${target}`);
+    if (el) { main.scrollTop = el.offsetTop - 90; if (target > 1) { el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1800); } }
+  }
+}
+const refresh = () => route({ keep: true });
+addEventListener("hashchange", () => { closeSheet(true); route(); });
+
+// 읽던 절 기억
+let sT;
+main.addEventListener("scroll", () => {
+  clearTimeout(sT);
+  if (here.b) sT = setTimeout(() => {
+    const top = main.getBoundingClientRect().top + 80, v = $$(".v").find((e) => e.getBoundingClientRect().bottom > top);
+    if (here.b && v) { S.last = { b: here.b, c: here.c, v: +v.dataset.v }; save(); }
+  }, 300);
+}, { passive: true });
+
+// ── 절 시트 ──
+const HL = { y: "노랑", g: "초록", p: "분홍", b: "파랑" };
+async function verseSheet(b, c, v) {
+  const id = `${b}.${c}.${v}`, ch = await chapter(b, c), t = ch.v[v - 1], r = `${D.books[b - 1].a}${c}:${v}`;
+  const words = Object.keys(D.glossary).filter((w) => t.includes(w)).sort((x, y) => y.length - x.length).filter((w, i, l) => !l.slice(0, i).some((x) => x.includes(w)));
+  const el = openSheet(`<h2>${refName(r)}</h2><p class="scr">${esc(t)}</p>
+  <div class="hls" role="group" aria-label="형광펜">${Object.entries(HL).map(([k, n]) => `<button class="dot hl-${k}" data-a="hl" data-id="${id}" data-c="${k}" aria-pressed="${S.hl[id] === k}" aria-label="${n} 형광펜"></button>`).join("")}<button class="dot none" data-a="hl" data-id="${id}" data-c="" aria-label="형광펜 지우기">${icon("x")}</button></div>
+  <div class="acts"><button data-a="bm" data-id="${id}" aria-pressed="${!!S.bm[id]}">${icon("mark")}책갈피</button><button data-a="memo" data-r="${r}">${icon("pen")}메모</button><button data-a="card" data-r="${r}">${icon("card")}카드</button><button data-a="copy" data-r="${r}">${icon("copy")}복사</button><button data-a="share" data-r="${r}">${icon("share")}공유</button></div>
+  ${S.memo[id] ? `<div class="medit"><small>내 묵상</small><p class="memo">${esc(S.memo[id].t)}</p></div>` : ""}
+  ${words.length ? `<h3>낱말 풀이</h3><dl class="gloss">${words.map((w) => `<dt>${w}</dt><dd>${esc(D.glossary[w])}</dd>`).join("")}</dl>` : ""}
+  <h3>앞뒤 흐름</h3><div class="ctx">${[v - 1, v, v + 1].filter((n) => ch.v[n - 1]).map((n) => `<p${n === v ? ' class="me"' : ""}><sup>${n}</sup>${esc(ch.v[n - 1])}</p>`).join("")}</div>
+  <h3>관련 구절</h3><div id="xr" class="list"><p class="fine">찾는 중…</p></div>
+  <h3>이 장의 찬송</h3><div class="list">${hymnsFor(b, c, ch.v).slice(0, 2).map((x) => V.hymnRow(x.h, x.why)).join("")}</div>`, { label: refName(r) });
+  const refs = (await xref(b, c))[v] || [];
+  const rows = await Promise.all(refs.map(async (x) => { const q = readRef(x), s = await refText(x).catch(() => ""); return s && `<a class="row" href="${refHash(q)}"><span class="grow"><strong>${refName(q)}</strong><small class="clip">${esc(s)}</small></span>${icon("right")}</a>`; }));
+  const box = $("#xr", el);
+  if (box) box.innerHTML = rows.join("") || '<p class="fine">이 절에 연결된 구절이 없어요.</p>';
+}
+function memoSheet(r) {
+  const q = readRef(r), id = `${q.b}.${q.c}.${q.v}`;
+  const el = openSheet(`<h2>묵상 메모</h2><p class="fine">${refName(q)}</p><textarea id="mt" rows="7" maxlength="5000" aria-label="묵상 내용" placeholder="마음에 남은 것을 편하게 적어 보세요. 이 기기에만 저장돼요."></textarea><div class="two"><button class="btn" id="ms">저장</button>${S.memo[id] ? '<button class="btn ghost" id="md">지우기</button>' : `<button class="btn soft" data-a="close">취소</button>`}</div>`, { label: "묵상 메모" });
+  const ta = $("#mt", el);
+  ta.value = S.memo[id]?.t || "";
+  ta.focus();
+  $("#ms", el).onclick = () => { const t = ta.value.trim(); if (t) S.memo[id] = { t, ts: Date.now() }; else delete S.memo[id]; markDay(); if (save()) toast("저장했어요"); dismiss(); refresh(); };
+  if ($("#md", el)) $("#md", el).onclick = () => { delete S.memo[id]; save(); toast("메모를 지웠어요"); dismiss(); refresh(); };
+}
+
+// ── 권·장·절 고르기 ──
+function picker(b0 = here.b || 1) {
+  let step = "b", b = b0, c = here.c;
+  const el = openSheet('<div id="pk"></div>', { label: "성경 고르기", cls: "tall" }), box = $("#pk", el);
+  const draw = () => {
+    const bk = D.books[b - 1], grid = (n, cur) => `<div class="grid6">${Array.from({ length: n }, (_, i) => `<button data-n="${i + 1}" ${i + 1 === cur ? 'aria-current="true"' : ""} class="${step === "c" && S.read[`${b}.${i + 1}`] ? "rd" : ""}">${i + 1}</button>`).join("")}</div>`;
+    const books = (f, t) => `<div class="grid3">${D.books.slice(f, t).map((x, i) => `<button data-n="${f + i + 1}" ${f + i + 1 === b0 ? 'aria-current="true"' : ""}>${x.n}</button>`).join("")}</div>`;
+    box.innerHTML = `<div class="crumb"><button data-s="b" aria-pressed="${step === "b"}">${step === "b" ? "성경" : bk.n}</button>${step !== "b" ? `<button data-s="c" aria-pressed="${step === "c"}">${step === "v" ? `${c}장` : "장"}</button>` : ""}${step === "v" ? '<button aria-pressed="true">절</button>' : ""}</div>
+    ${step === "b" ? `<button class="field fake" data-a="search">${icon("search")}<span>롬 8:28 또는 ㅊㅅㄱ</span></button><h3>구약</h3>${books(0, 39)}<h3>신약</h3>${books(39, 66)}` : step === "c" ? grid(bk.v.length, b === here.b ? here.c : 0) : `<button class="btn soft wide" data-n="0">${chName(b, c)} 처음부터</button>${grid(bk.v[c - 1])}`}`;
+    el.scrollTop = 0;
+  };
+  box.onclick = (e) => {
+    const t = e.target.closest("button");
+    if (!t || t.dataset.a) return;
+    if (t.dataset.s) { step = t.dataset.s; return draw(); }
+    if (!t.dataset.n) return;
+    const n = +t.dataset.n;
+    if (step === "b") { b = n; step = "c"; if (D.books[b - 1].v.length === 1) { c = 1; step = "v"; } draw(); }
+    else if (step === "c") { c = n; step = "v"; draw(); }
+    else go(`#/bible/${b}/${c}${n ? `/${n}` : ""}`);
+  };
+  draw();
+}
+// 창 안에서 다른 화면으로 갈 때: 창이 쌓은 방문 기록 자리를 새 주소로 바꾼다.
+function go(hash) {
+  if (history.state?.sheet) { history.replaceState(null, "", hash); closeSheet(true); route(); } else if (location.hash === hash) route(); else location.hash = hash;
+}
+
+// ── 통합 찾기 ──
+function searchSheet(q0 = "") {
+  let run = 0;
+  const el = openSheet(`<div class="stop"><label class="field">${icon("search")}<input id="sq" type="search" autocomplete="off" enterkeyhint="search" maxlength="60" aria-label="찾기" placeholder="롬 8:28 · ㅊㅅㄱ · 지친 하루 끝"></label><button class="ic" data-a="close" aria-label="닫기">${icon("x")}</button></div><div id="sr"></div>`, { full: true, label: "찾기" });
+  const inp = $("#sq", el), box = $("#sr", el);
+  const row = (h, t, s, i = "right") => `<a class="row" href="${h}"><span class="grow"><strong>${t}</strong>${s ? `<small class="clip">${esc(s)}</small>` : ""}</span>${icon(i)}</a>`;
+  const sec = (t, x) => (x ? `<h3>${t}</h3><div class="card list">${x}</div>` : "");
+  const live = () => {
+    run++;
+    const q = inp.value.trim();
+    if (!q) { box.innerHTML = `<div class="tips"><p>이렇게 찾아보세요</p><div class="chips">${["롬 8:28", "요3:16", "ㅊㅅㄱ", "시편 23편", "죄짐 맡은", "ㅈㅈㅁㅇ", "마음이 불안해", "사랑은 오래 참고"].map((x) => `<button class="chip" data-q="${x}">${x}</button>`).join("")}</div></div>`; return; }
+    const refs = parseRef(q).slice(0, 8), hy = /^\D{0,1}$/.test(q) ? [] : findHymns(q).slice(0, 6), tp = match(q).slice(0, 2);
+    box.innerHTML = sec("성경으로 바로 가기", refs.map((r) => row(refHash(r), refName(r), "")).join("")) + sec("이런 마음이라면", tp.map((x) => row(`#/ask/${x.t.id}`, esc(x.t.label), x.t.a)).join("")) + sec("찬송", hy.map((h) => V.hymnRow(h)).join(""))
+      + (!isCho(splitJamo(q)) && q.length > 1 && !/\d/.test(q) ? `<button class="btn soft wide" id="full">성경 본문에서 “${esc(q)}” 찾기</button><div id="fr"></div>` : "") || '<div class="empty"><p>찾은 것이 없어요.</p></div>';
+  };
+  const full = async () => {
+    const q = inp.value.trim(), my = ++run, hits = [], fr = $("#fr", box);
+    $("#full", box).hidden = true;
+    fr.innerHTML = '<p class="fine">66권을 살펴보는 중…</p>';
+    let books = 0, pending = false, ended = false;
+    const show = (last) => {
+      pending = false;
+      if (my !== run || (ended && !last)) return;
+      hits.sort((a, b) => a.b - b.b || a.c - b.c || a.v - b.v);
+      fr.innerHTML = `<p class="fine" role="status">${last ? "" : `${books}/66권 · `}${hits.length.toLocaleString()}절${hits.length > 100 ? " 가운데 앞에서부터 100절" : ""}</p><div class="card list">${hits.slice(0, 100).map((h) => `<a class="row" href="${refHash(h)}"><span class="grow"><strong>${refName({ b: h.b, c: h.c, v: h.v })}</strong><small>${esc(h.t).split(esc(q)).join(`<mark>${esc(q)}</mark>`)}</small></span></a>`).join("")}</div>`;
+    };
+    const failed = await searchBible(q, (f) => { hits.push(...f); books++; if (!pending) { pending = true; setTimeout(() => show(false), 120); } }, () => my === run && document.contains(fr));
+    if (my !== run) return;
+    ended = true;
+    show(true);
+    if (failed) fr.insertAdjacentHTML("afterbegin", `<p class="fine">인터넷 연결이 끊겨 ${failed}권은 살펴보지 못했어요.</p>`);
+  };
+  box.onclick = (e) => { const b = e.target.closest("button"); if (b?.dataset.q) { inp.value = b.dataset.q; live(); } if (b?.id === "full") full(); };
+  inp.oninput = live;
+  inp.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); const r = parseRef(inp.value)[0]; if (r) go(refHash(r)); else $("#full", box)?.click(); inp.blur(); } };
+  inp.value = q0; live(); inp.focus();
+  if (q0) $("#full", box)?.click();
+}
+
+// ── 글자 설정 ──
+function typeSheet() {
+  const s = S.set, hy = !!here.h;
+  const rng = (k, l, a, b, st) => `<label class="rng"><span>${l}</span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${s[k]}"></label>`;
+  const el = openSheet(`<h2>글자 설정</h2><p class="scr preview">여호와는 나의 목자시니<br>내가 부족함이 없으리로다</p>
+  ${hy ? rng("hfs", "가사 크기", 16, 40, 1) + rng("hlh", "줄 간격", 1.4, 2.6, 0.1) : rng("fs", "본문 크기", 15, 36, 1) + rng("lh", "줄 간격", 1.5, 2.6, 0.05)}
+  ${hy ? `<div class="row"><span class="grow">정렬</span><div class="seg">${[["left", "왼쪽"], ["center", "가운데"]].map(([k, l]) => `<button data-al="${k}" aria-pressed="${s.align === k}">${l}</button>`).join("")}</div></div>` : ""}
+  <div class="row"><span class="grow">글꼴</span><div class="seg"><button data-sf="1" aria-pressed="${s.serif}">명조</button><button data-sf="" aria-pressed="${!s.serif}">고딕</button></div></div>
+  ${hy ? "" : `<div class="row"><span class="grow">낱말 풀이 밑줄</span><div class="seg"><button data-gl="1" aria-pressed="${s.gloss}">보기</button><button data-gl="" aria-pressed="${!s.gloss}">숨기기</button></div></div>`}`, { label: "글자 설정" });
+  const pv = $(".preview", el), paint = () => { pv.style.fontSize = `${hy ? s.hfs : s.fs}px`; pv.style.lineHeight = hy ? s.hlh : s.lh; pv.classList.toggle("sans", !s.serif); if (hy) pv.style.textAlign = s.align; };
+  paint();
+  el.oninput = (e) => { if (e.target.dataset.k) { s[e.target.dataset.k] = +e.target.value; paint(); const a = $(hy ? ".lyrics" : ".scripture", view); if (a) { a.style.setProperty("--fs", `${hy ? s.hfs : s.fs}px`); a.style.setProperty("--lh", hy ? s.hlh : s.lh); } } };
+  el.onchange = () => save();
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest(".seg button");
+    if (!b) return;
+    const d = b.dataset;
+    if ("al" in d) s.align = d.al; if ("sf" in d) s.serif = !!d.sf; if ("gl" in d) s.gloss = !!d.gl;
+    $$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", x === b));
+    save(); paint(); refresh();
+  });
+}
+
+// ── 묻기 ──
+async function doAsk(q, box) {
+  q = q.trim();
+  if (!q || !box) return;
+  box.innerHTML = '<p class="fine">말씀을 찾는 중…</p>';
+  try {
+    const r = await ask(q);
+    box.innerHTML = r.kind === "crisis" ? V.crisisHTML(r.why) : r.kind === "none" ? V.noneHTML(q, r.near)
+      : await V.answerHTML(r.topic) + (r.also?.length ? `<p class="fine">혹시 이런 마음도 있나요?</p><div class="chips">${r.also.map((t) => `<a class="chip" href="#/ask/${t.id}">${esc(t.label)}</a>`).join("")}</div>` : "");
+  } catch { box.innerHTML = '<p class="a">답을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; }
+  box.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" });
+}
+
+function markRead(k, on = true) { if (on) { S.read[k] = dayKey(); markDay(); } else delete S.read[k]; }
+
+// ── 누르기 ──
+const A = {
+  close: dismiss, search: (d) => searchSheet(d.q || ""), type: typeSheet, picker: () => picker(), retry: () => (D.books.length ? route() : boot()),
+  theme: () => { S.set.theme = isDark() ? "light" : "dark"; save(); applyTheme(); },
+  "set-theme": (d) => { S.set.theme = d.t; save(); applyTheme(); refresh(); },
+  seen: () => { S.seen = true; save(); route(); },
+  demo: async (d, el) => {
+    const on = el.getAttribute("aria-pressed") === "true";
+    $$('[data-a="demo"]').forEach((b) => b.setAttribute("aria-pressed", b === el && !(on && S.seen)));
+    $("#demo").innerHTML = on && S.seen ? "" : await V.answerHTML(D.topics.find((t) => t.id === d.t), { compact: !S.seen });
+  },
+  worship: () => { const l = S.last || { b: 43, c: 1 }; openWorship(here.h ? { b: l.b, c: l.c, h: here.h } : { b: here.b || l.b, c: here.c || l.c, h: null }).catch(() => toast("본문을 불러오지 못했어요")); },
+  card: (d) => openCard(d.r, { wall: !!d.wall, dark: isDark() }).catch(() => toast("본문을 불러오지 못했어요")),
+  memo: (d) => memoSheet(d.r),
+  hl: (d) => { if (d.c) S.hl[d.id] = d.c; else delete S.hl[d.id]; save(); dismiss(); refresh(); },
+  bm: (d) => { if (S.bm[d.id]) delete S.bm[d.id]; else S.bm[d.id] = Date.now(); if (save()) toast(S.bm[d.id] ? "책갈피에 넣었어요" : "책갈피를 뺐어요"); dismiss(); refresh(); },
+  copy: async (d) => copyText(`${await refText(d.r)}\n${refName(d.r)} (개역한글)`),
+  share: async (d) => {
+    const text = `${await refText(d.r)}\n${refName(d.r)} (개역한글)`, url = `${location.origin}${location.pathname}${refHash(d.r)}`;
+    if (!navigator.share) return copyText(`${text}\n${url}`);
+    try { await navigator.share({ text, url }); } catch (e) { if (e.name !== "AbortError") copyText(`${text}\n${url}`); }
+  },
+  fav: (d) => { const id = +d.id, i = S.fav.indexOf(id); if (i < 0) S.fav.push(id); else S.fav.splice(i, 1); save(); refresh(); },
+  "theme-h": (d, el) => { const on = el.getAttribute("aria-pressed") !== "true"; $$("#hth button").forEach((b) => b.setAttribute("aria-pressed", b === el && on)); drawHymns(); },
+  read: (d) => { const on = !S.read[d.k]; markRead(d.k, on); if (save()) toast(on ? "한 장을 더 걸었어요" : "읽음 표시를 지웠어요"); refresh(); },
+  "table-b": (d) => {
+    const b = +d.b, bk = D.books[b - 1];
+    const el = openSheet(`<h2>${bk.n}</h2><p class="fine">읽은 장을 눌러 표시하세요.</p><div class="grid6">${bk.v.map((_, i) => `<button data-k="${b}.${i + 1}" aria-pressed="${!!S.read[`${b}.${i + 1}`]}">${i + 1}</button>`).join("")}</div><a class="btn soft wide" href="#/bible/${b}/1">${bk.n} 읽기</a>`, { label: `${bk.n} 통독표`, onClose: refresh });
+    // 지난 기록을 옮겨 적는 자리이므로 연속 읽기에는 넣지 않는다.
+    el.addEventListener("click", (e) => { const x = e.target.closest("[data-k]"); if (!x) return; const on = !S.read[x.dataset.k]; if (on) S.read[x.dataset.k] = dayKey(); else delete S.read[x.dataset.k]; x.setAttribute("aria-pressed", on); save(); });
+  },
+  "plan-start": (d) => { S.plans[d.id] = { start: dayKey(), done: {} }; if (save()) toast("시작했어요. 하루에 하나씩, 천천히요"); route(); },
+  "plan-restart": (d) => { S.plans[d.id] = { start: dayKey(), done: {} }; save(); route(); },
+  "plan-done": (d) => {
+    const p = getPlan(d.id), n = +d.d;
+    S.plans[d.id].done[n] = dayKey(); markDay();
+    if (!p.topic) p.make()[n - 1].forEach((r) => { const q = readRef(r); markRead(`${q.b}.${q.c}`); });
+    if (save()) toast(n === p.len ? "완주를 축하해요" : `${n}일째를 마쳤어요`);
+    route();
+  },
+  "plan-undo": (d) => { delete S.plans[d.id].done[d.d]; save(); refresh(); },
+  "plan-quit": (d) => { const el = openSheet('<h2>이 계획을 그만둘까요?</h2><p>완료 표시가 지워져요. 읽은 장 기록과 메모는 남아요.</p><div class="two"><button class="btn" data-a="close">계속 걷기</button><button class="btn ghost" id="qq">그만두기</button></div>', { label: "계획 그만두기" }); $("#qq", el).onclick = () => { delete S.plans[d.id]; save(); go("#/me"); }; },
+  export: () => { const u = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })), a = Object.assign(document.createElement("a"), { href: u, download: `말씀기록_${dayKey()}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); toast("백업 파일을 만들었어요"); },
+  offline: async (d, el) => {
+    if (!("caches" in window)) return toast("이 브라우저에서는 저장할 수 없어요");
+    const s = $("#off"), all = D.books.map((_, i) => `data/search/${i + 1}.json`);
+    let n = 0;
+    el.disabled = true;
+    try {
+      const c = await caches.open("bh-data");
+      await Promise.all(Array.from({ length: 6 }, async () => { while (all.length) { const u = all.shift(); if (!(await c.match(u))) await c.add(u); if (s.isConnected) s.textContent = `${++n}/66권 저장 중`; } }));
+      s.textContent = "저장 끝. 이제 인터넷 없이도 읽을 수 있어요"; navigator.storage?.persist?.();
+    } catch { s.textContent = "끝까지 저장하지 못했어요. 다시 눌러 주세요"; }
+    el.disabled = false;
+  },
+};
+function drawHymns() { $("#hlist").innerHTML = V.hymnList($("#hq").value, $('#hth [aria-pressed="true"]')?.dataset.t || ""); }
+
+document.addEventListener("click", (e) => {
+  const link = e.target.closest('#overlay a[href^="#"]');
+  if (link) { e.preventDefault(); return go(link.getAttribute("href")); }
+  const same = e.target.closest('a[href^="#"]');
+  if (same && same.getAttribute("href") === location.hash) { e.preventDefault(); main.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" }); return; }
+  const act = e.target.closest("[data-a]");
+  if (act) return void A[act.dataset.a]?.(act.dataset, act);
+  const w = e.target.closest(".gl");
+  if (w) return void openSheet(`<h2>${w.dataset.w}</h2><p class="lead">${esc(D.glossary[w.dataset.w])}</p><button class="btn soft wide" data-a="verse" data-v="${w.closest(".v").dataset.v}">이 절 자세히 보기</button><p class="fine">읽기를 돕는 낱말 풀이예요. 성경 본문은 그대로예요.</p>`, { label: "낱말 풀이" });
+  const v = e.target.closest(".scripture .v");
+  if (v && !String(getSelection())) verseSheet(here.b, here.c, +v.dataset.v).catch(() => toast("불러오지 못했어요"));
+});
+A.verse = (d) => verseSheet(here.b, here.c, +d.v);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") dismiss();
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".v")) { e.preventDefault(); verseSheet(here.b, here.c, +e.target.dataset.v); }
+  const sh = $(".sheet");
+  if (e.key === "Tab" && sh) { // 창 밖으로 초점이 새지 않게
+    const f = $$("a[href],button:not([disabled]),input,textarea,[tabindex='0']", sh).filter((x) => x.offsetParent), a = document.activeElement;
+    if (!f.length) return;
+    if (e.shiftKey ? a === f[0] || a === sh : a === f.at(-1)) { e.preventDefault(); (e.shiftKey ? f.at(-1) : f[0]).focus(); }
+  }
+});
+document.addEventListener("submit", (e) => {
+  if (e.target.dataset.f !== "ask") return;
+  e.preventDefault();
+  e.target.q.blur();
+  $$('[data-a="demo"]').forEach((b) => b.setAttribute("aria-pressed", "false"));
+  doAsk(e.target.q.value, $("#ans") || $("#demo"));
+});
+document.addEventListener("input", (e) => { if (e.target.id === "hq") drawHymns(); });
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "imp" || !e.target.files[0]) return;
+  try {
+    const raw = JSON.parse(await e.target.files[0].text());
+    if (!raw?.set || !raw?.read) throw new Error("형식");
+    const el = openSheet('<h2>백업 기록으로 바꿀까요?</h2><p>지금 이 기기의 책갈피, 메모, 읽은 기록이 백업 파일의 내용으로 바뀌어요.</p><div class="two"><button class="btn" id="iy">바꾸기</button><button class="btn soft" data-a="close">취소</button></div>', { label: "백업 불러오기" });
+    $("#iy", el).onclick = () => { if (replaceAll(raw)) toast("기록을 불러왔어요"); applyTheme(); go("#/me"); };
+  } catch { toast("이 앱에서 만든 백업 파일이 아니에요"); }
+  e.target.value = "";
+});
+
+// ── 시작 ──
+async function boot() {
+  try { await loadCore(); } catch {
+    view.innerHTML = '<div class="empty"><p>앱을 불러오지 못했어요.</p><p>인터넷 연결을 확인해 주세요.</p><button class="btn" data-a="retry">다시 시도</button></div>';
+    return;
+  }
+  await route();
+}
+$("#tabs").innerHTML = TABS.map(([id, l, i]) => `<a href="#/${id}" data-t="${id}">${icon(i)}<span>${l}</span></a>`).join("");
+if (history.state?.sheet) history.replaceState(null, "");
+onSaveFail(() => toast("저장 공간이 부족해 기록하지 못했어요"));
+applyTheme();
+rubberBand(main, view);
+boot();
+if ("serviceWorker" in navigator && location.protocol !== "file:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

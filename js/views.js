@@ -46,7 +46,7 @@ export async function today() {
   const date = new Date().toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
   const chips = ["anxiety", "tired", "sleep", "lonely", "money", "thanks"].map((id, i) => `<button class="chip" data-a="demo" data-t="${id}" aria-pressed="${i === 0}">${esc(TOPIC(id).q)}</button>`).join("");
   const askCard = S.seen
-    ? `<section class="card askcard"><h2>오늘 마음은 어떠세요?</h2>${askForm()}<div class="chips scroll">${chips.replace('aria-pressed="true"', 'aria-pressed="false"')}</div><div id="demo"></div></section>`
+    ? `<section class="card askcard"><h2>오늘 마음은 어떠세요?</h2>${askForm()}<div class="chips scroll">${chips.replace('aria-pressed="true"', 'aria-pressed="false"')}</div><div id="demo" aria-live="polite"></div></section>`
     : `<section class="card hero"><h2>마음을 말하면,<br>말씀이 옵니다</h2><p class="sub">눌러 보세요. 바로 답해 드려요.</p><div class="chips scroll">${chips}</div><div id="demo" aria-live="polite">${await answerHTML(t, { compact: true })}</div>${askForm()}<button class="btn wide" data-a="seen">시작하기</button><p class="fine">광고 없음 · 로그인 없음 · 기록은 이 기기에만 저장</p></section>`;
   const active = Object.keys(S.plans).map((id) => ({ p: getPlan(id), rec: S.plans[id] })).filter((x) => x.p && nextDay(x.p, x.rec));
   const l = S.last;

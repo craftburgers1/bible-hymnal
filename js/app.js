@@ -5,6 +5,7 @@ import * as V from "./views.js";
 import { getPlan } from "./plans.js";
 import { openCard } from "./card.js";
 import { openWorship } from "./worship.js";
+import { reveal, finishReveal } from "./reveal.js";
 import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, copyText, calm } from "./ui.js";
 
 const main = $("#main"), view = $("#view");
@@ -48,6 +49,7 @@ async function route({ keep = false } = {}) {
   }
   if (my !== seq) return;
   here = h;
+  finishReveal();
   view.innerHTML = out;
   const tab = TAB_OF[p] || (TABS.some((t) => t[0] === p) ? p : "today");
   $$("#tabs a").forEach((x) => (x.dataset.t === tab ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
@@ -55,6 +57,7 @@ async function route({ keep = false } = {}) {
   else {
     if (!calm()) { view.classList.remove("in"); void view.offsetWidth; view.classList.add("in"); }
     main.scrollTop = 0;
+    if (p === "ask" && a[0]) reveal($(".answer", view)?.parentNode);
     const el = target && $(`#v${target}`);
     if (el) { main.scrollTop = el.offsetTop - 90; if (target > 1) { el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1800); } }
   }
@@ -197,16 +200,24 @@ function typeSheet() {
 }
 
 // ── 묻기 ──
+let askNo = 0;
 async function doAsk(q, box) {
   q = q.trim();
   if (!q || !box) return;
+  const my = ++askNo;
+  finishReveal();
   box.innerHTML = '<p class="fine">말씀을 찾는 중…</p>';
+  let html, found = false;
   try {
     const r = await ask(q);
-    box.innerHTML = r.kind === "crisis" ? V.crisisHTML(r.why) : r.kind === "none" ? V.noneHTML(q, r.near)
+    found = r.kind === "answer";
+    html = r.kind === "crisis" ? V.crisisHTML(r.why) : r.kind === "none" ? V.noneHTML(q, r.near)
       : await V.answerHTML(r.topic) + (r.also?.length ? `<p class="fine">혹시 이런 마음도 있나요?</p><div class="chips">${r.also.map((t) => `<a class="chip" href="#/ask/${t.id}">${esc(t.label)}</a>`).join("")}</div>` : "");
-  } catch { box.innerHTML = '<p class="a">답을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; }
-  box.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" });
+  } catch { found = false; html = '<p class="a">답을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; }
+  if (my !== askNo || !box.isConnected) return; // 그사이 다시 물었거나 다른 화면으로 갔다
+  box.innerHTML = html;
+  if (found) reveal(box); // 위기 안내와 '못 찾음'은 기다림 없이 바로 보인다
+  box.scrollIntoView({ block: "start", behavior: calm() || !found ? "auto" : "smooth" });
 }
 
 function markRead(k, on = true) { if (on) { S.read[k] = dayKey(); markDay(); } else delete S.read[k]; }
@@ -220,7 +231,11 @@ const A = {
   demo: async (d, el) => {
     const on = el.getAttribute("aria-pressed") === "true";
     $$('[data-a="demo"]').forEach((b) => b.setAttribute("aria-pressed", b === el && !(on && S.seen)));
-    $("#demo").innerHTML = on && S.seen ? "" : await V.answerHTML(D.topics.find((t) => t.id === d.t), { compact: !S.seen });
+    const my = ++askNo, box = $("#demo"), html = on && S.seen ? "" : await V.answerHTML(D.topics.find((t) => t.id === d.t), { compact: !S.seen });
+    if (my !== askNo || !box.isConnected) return;
+    finishReveal();
+    box.innerHTML = html;
+    if (html) reveal(box);
   },
   worship: () => { const l = S.last || { b: 43, c: 1 }; openWorship(here.h ? { b: l.b, c: l.c, h: here.h } : { b: here.b || l.b, c: here.c || l.c, h: null }).catch(() => toast("본문을 불러오지 못했어요")); },
   card: (d) => openCard(d.r, { wall: !!d.wall, dark: isDark() }).catch(() => toast("본문을 불러오지 못했어요")),

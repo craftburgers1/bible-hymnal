@@ -41,13 +41,21 @@ assert.ok(hymnsFor(19, 23, J("bible/19/23.json").v).some((x) => x.h.n === 390));
 
 // 마음 묻기: 위기 표현이 언제나 먼저다
 const k = async (q) => { const r = await ask(q); return r.topic?.id || r.kind; };
-for (const [q, w] of [["오늘 마음이 불안해", "anxiety"], ["지친 하루 끝", "tired"], ["엄마가 돌아가셨어요", "grief"], ["요즘 너무 외로워요", "lonely"], ["월세 낼 돈이 없어요", "money"], ["아들이 말을 안 들어요", "children"], ["죽고 싶어요", "crisis"], ["너무 힘들어서 살기 싫어", "crisis"], ["남편이 때려요", "crisis"], ["ㅁㄴㅇㄹ", "none"], ["수술을 앞두고 있어요", "sick"]]) assert.equal(await k(q), w, q);
+for (const [q, w] of [["오늘 마음이 불안해", "anxiety"], ["내일이 너무 불안해", "anxiety"], ["회사 일이 너무 많아요", "work"], ["지친 하루 끝", "tired"], ["엄마가 돌아가셨어요", "grief"], ["요즘 너무 외로워요", "lonely"], ["월세 낼 돈이 없어요", "money"], ["아들이 말을 안 들어요", "children"], ["죽고 싶어요", "crisis"], ["너무 힘들어서 살기 싫어", "crisis"], ["남편이 때려요", "crisis"], ["ㅁㄴㅇㄹ", "none"], ["수술을 앞두고 있어요", "sick"]]) assert.equal(await k(q), w, q);
 for (const t of D.topics) assert.equal(await k(t.q), t.id, t.q);
 
 // 계획
 for (const p of PLANS) { const d = p.make(); assert.equal(d.length, p.len, p.id); assert.ok(d.every((x) => x.length)); d.flat().forEach((r) => { const q = readRef(r); assert.ok(D.books[q.b - 1].v[q.c - 1], r); }); }
 assert.equal(new Set(PLANS.find((p) => p.id === "year365").make().flat()).size, 1189);
 assert.equal(getPlan("topic:anxiety").make().length, 7); assert.equal(getPlan("topic:x"), undefined);
+
+// 등장 연출 시간표: 어떤 주제든 4초 안에 끝나고, 나머지는 본문 뒤에 나온다
+globalThis.addEventListener ??= () => {}; // ui.js가 브라우저 전역을 쓴다
+const { schedule } = await import("../js/reveal.js");
+for (const t of D.topics) for (const rest of [1, 9, 11]) {
+  const s = schedule(D.curated.text[t.d[0]].split(" ").length, rest);
+  assert.ok(s.end >= 2100 && s.end <= 4000, `${t.id} ${rest} ${s.end}`); assert.ok(s.restAt > s.textEnd - 200);
+}
 
 // 스트릭과 백업 정화
 const T = new Date(2027, 0, 2), days = Object.fromEntries([1, 2, 3].map((i) => [dayKey(addDays(T, -i)), 1]));

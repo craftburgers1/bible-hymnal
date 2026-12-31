@@ -10,7 +10,7 @@ import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, co
 const main = $("#main"), view = $("#view"), pill = $("#pill");
 const TABS = [["today", "오늘", "sun"], ["bible", "성경", "book"], ["hymns", "찬송", "note"], ["ask", "묻기", "chat"], ["me", "나의 길", "path"]];
 const TAB_OF = { hymn: "hymns", plan: "me", table: "me", notes: "me" };
-let here = { b: 0, c: 0, h: 0 }, seq = 0;
+let booting = false, here = { b: 0, c: 0, h: 0 }, seq = 0;
 
 // ── 테마 ──
 function applyTheme() {
@@ -23,6 +23,7 @@ const isDark = () => document.documentElement.dataset.theme === "dark";
 
 // ── 화면 전환 ──
 async function route({ keep = false } = {}) {
+  if (!D.books.length) return booting ? undefined : boot(); // 데이터가 오기 전에 탭을 눌러도 boot가 끝나며 그 화면을 연다
   const my = ++seq, y = main.scrollTop;
   const [name = "today", ...a] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent).filter((x, i) => x || i);
   const p = name || "today";
@@ -208,7 +209,7 @@ function markRead(k, on = true) { if (on) { S.read[k] = dayKey(); markDay(); } e
 
 // ── 누르기 ──
 const A = {
-  close: dismiss, search: (d) => searchSheet(d.q || ""), type: typeSheet, picker: () => picker(), retry: () => (D.books.length ? route() : boot()),
+  close: dismiss, search: (d) => searchSheet(d.q || ""), type: typeSheet, picker: () => picker(), retry: () => route(),
   theme: () => { S.set.theme = isDark() ? "light" : "dark"; save(); applyTheme(); },
   "set-theme": (d) => { S.set.theme = d.t; save(); applyTheme(); refresh(); },
   seen: () => { S.seen = true; save(); route(); },
@@ -308,7 +309,9 @@ document.addEventListener("change", async (e) => {
 
 // ── 시작 ──
 async function boot() {
+  booting = true;
   try { await loadCore(); } catch {
+    booting = false;
     view.innerHTML = '<div class="empty"><p>앱을 불러오지 못했어요.</p><p>인터넷 연결을 확인해 주세요.</p><button class="btn" data-a="retry">다시 시도</button></div>';
     return;
   }

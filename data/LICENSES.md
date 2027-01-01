@@ -1,8 +1,8 @@
 # 데이터 출처와 저작권 기록
 
-이 문서는 사실관계 기록이며 법률 자문이 아닙니다. 판단 기준일: 2026-12-31, 기준 법역: 대한민국.
+이 문서는 사실관계 기록이며 법률 자문이 아닙니다. 판단 기준일: 2027-01-01, 기준 법역: 대한민국.
 
-## 1. 성경 본문: `data/bible/`, `data/search/`, `data/curated.json`의 본문
+## 1. 성경 본문: `data/bible/`, `data/search/`, `data/curated.json`, `data/devotional.json`, `data/wisdom.json`, `data/quiz.json`의 본문
 
 | 항목 | 내용 |
 |---|---|
@@ -55,5 +55,12 @@ OpenBible.info Cross References, CC BY 4.0. https://www.openbible.info/labs/cros
 Noto Serif CJK KR Regular의 부분집합, SIL Open Font License 1.1 (`fonts/OFL.txt`).
 
 ## 5. 직접 작성한 것
+
+하루 세 때 기도의 묵상과 기도문(`tools/devotional.txt`, 90일 × 3편), 성경 퀴즈의 문제와 보기(`tools/quiz.txt`, 232문항)는 AI의 도움으로 새로 쓴 참고용 글입니다. 다른 기도서나 퀴즈집에서 옮기지 않았습니다.
+- 함께 보이는 성경 본문은 `tools/build_daily.py`가 개역한글판 데이터에서 글자 그대로 가져오고, `tests/run.mjs`가 원문과 같은지 확인합니다.
+- 퀴즈는 정답의 근거 낱말이 해당 구절에 실제로 있는지 기계로 대조합니다. 이 대조는 낱말의 존재만 보장하며, 문제의 표현과 해석까지 보장하지는 않습니다.
+- 목회자나 신학 전공자의 감수를 아직 받지 않았습니다.
+
+금빛 문양 네 점(십자가, 비둘기, 별, 감람 가지), 배지, 열두 마음 아이콘은 이 프로젝트에서 코드로 직접 그렸습니다. 기존 성화나 명화를 쓰지 않았습니다.
 
 마음 묻기의 답변, 묵상, 기도(`tools/topics.json`), 낱말 풀이(`tools/glossary.json`), 아이콘과 화면은 이 프로젝트에서 새로 만들었습니다. 답변과 낱말 풀이는 AI의 도움으로 작성했으며, 목회자나 신학 전공자의 감수를 아직 받지 않았습니다.

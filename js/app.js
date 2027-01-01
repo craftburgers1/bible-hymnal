@@ -1,4 +1,4 @@
-import { S, save, onSaveFail, replaceAll, markDay, dayKey } from "./store.js";
+import { S, save, onSaveFail, replaceAll, markDay, markRecent, dayKey } from "./store.js";
 import { D, loadCore, chapter, xref, parseRef, refName, refHash, refText, readRef, chName, findHymns, hymnsFor, isCho, splitJamo, searchBible } from "./data.js";
 import { ask, match } from "./ask.js";
 import * as V from "./views.js";
@@ -6,11 +6,14 @@ import { getPlan } from "./plans.js";
 import { openCard } from "./card.js";
 import { openWorship } from "./worship.js";
 import { openStage, closeStage } from "./stage.js";
+import * as H from "./habit.js";
+import { cleanName, prayerICS } from "./daily.js";
+import { appUrl } from "./plus.js";
 import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, copyText, calm } from "./ui.js";
 
 const main = $("#main"), view = $("#view");
 const TABS = [["today", "오늘", "sun"], ["bible", "성경", "book"], ["hymns", "찬송", "note"], ["ask", "묻기", "chat"], ["me", "나의 길", "path"]];
-const TAB_OF = { hymn: "hymns", plan: "me", table: "me", notes: "me" };
+const TAB_OF = { hymn: "hymns", plan: "me", table: "me", notes: "me", badges: "me", pray: "today", prov: "today", psalm: "today", quiz: "today" };
 let booting = false, here = { b: 0, c: 0, h: 0 }, seq = 0;
 
 // ── 테마 ──
@@ -31,15 +34,20 @@ async function route({ keep = false } = {}) {
   let out, h = { b: 0, c: 0, h: 0 }, target = 0;
   try {
     if (p === "ask" && V.TOPIC(a[0])) { if (!keep) await showCard(V.TOPIC(a[0]), my); return; }
-    if (p === "bible") {
+    if (p === "bible" && !a[0]) out = V.bibleHome();
+    else if (p === "bible") {
       let [b, c, v] = a.map(Number);
       if (!D.books[b - 1]?.v[c - 1]) { const l = S.last; [b, c, v] = l && D.books[l.b - 1]?.v[l.c - 1] ? [l.b, l.c, l.v] : [43, 1, 0]; history.replaceState(null, "", `#/bible/${b}/${c}${v > 1 ? `/${v}` : ""}`); }
       out = await V.bible(b, c); h = { b, c, h: 0 }; target = v > 1 || a[2] ? v : 0;
-      if (my === seq && !keep) { S.last = { b, c, v: target || 1 }; save(); }
+      if (my === seq && !keep) { S.last = { b, c, v: target || 1 }; markRecent(`${b}.${c}`); save(); }
     } else if (p === "hymns") out = V.hymns();
     else if (p === "hymn") { out = V.hymn(+a[0]); h.h = V.HYMN(+a[0]) ? +a[0] : 0; }
     else if (p === "ask") out = a[0] ? V.askMissing() : V.askView();
-    else if (p === "me") out = V.me();
+    else if (p === "me") { if (!keep) H.resetMonth(); out = V.me(); }
+    else if (p === "pray") out = await H.prayView(a[0]);
+    else if (p === "prov" || p === "psalm") out = await H.wiseView(p);
+    else if (p === "quiz") out = await H.quizView();
+    else if (p === "badges") out = H.badgesView();
     else if (p === "plan") out = await V.plan(a[0] || "");
     else if (p === "table") out = V.table();
     else if (p === "notes") out = await V.notes(a[0]);
@@ -50,8 +58,9 @@ async function route({ keep = false } = {}) {
   }
   if (my !== seq) return;
   here = h;
-  closeStage();
+  closeStage(); H.hush();
   view.innerHTML = out;
+  H.showVoice();
   const tab = TAB_OF[p] || (TABS.some((t) => t[0] === p) ? p : "today");
   $$("#tabs a").forEach((x) => (x.dataset.t === tab ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
   if (keep) main.scrollTop = y;
@@ -63,18 +72,18 @@ async function route({ keep = false } = {}) {
   }
 }
 // ── 말씀 카드 무대 ── 어디서 열었든 카드 바로 아래에 '오늘'을 깔아 두어, 뒤로가기 한 번이면 홈이다.
-function goAsk(id, also = []) {
-  const st = { card: 1, also }, url = `#/ask/${id}`;
+function goAsk(id, also = [], mood = false) {
+  const st = { card: 1, also, mood }, url = `#/ask/${id}`;
   if (history.state?.card) history.replaceState(st, "", url);
   else { history.replaceState(null, "", "#/today"); history.pushState(st, "", url); }
   route();
 }
 async function showCard(t, my) {
   if (!history.state?.card) return goAsk(t.id); // 주소로 바로 들어온 경우
-  const { also, open } = history.state, r = t.d[0], text = await refText(r), back = await V.backHTML(t, also);
+  const { also, open, mood } = history.state, r = t.d[0], text = await refText(r), back = await V.backHTML(t, also, mood);
   if (my !== seq) return;
   // 뒷면의 찬송·성경에 다녀와도 다시 긁지 않도록 열린 사실을 방문 기록에 남긴다
-  openStage({ text, ref: refName(r), back, opened: open, onOpen: () => history.replaceState({ ...history.state, open: 1 }, ""), onBack: () => history.back() });
+  openStage({ text, ref: refName(r), back, opened: open, more: mood ? "이 마음 더 보기" : undefined, onOpen: () => history.replaceState({ ...history.state, open: 1 }, ""), onBack: () => history.back() });
 }
 const refresh = () => route({ keep: true });
 addEventListener("hashchange", () => { closeSheet(true); route(); });
@@ -118,8 +127,9 @@ function memoSheet(r) {
 }
 
 // ── 권·장·절 고르기 ──
-function picker(b0 = here.b || 1) {
-  let step = "b", b = b0, c = here.c;
+function picker(b0 = here.b || 1, step = "b") {
+  let b = b0, c = here.c;
+  if (step === "c" && D.books[b - 1].v.length === 1) { c = 1; step = "v"; }
   const el = openSheet('<div id="pk"></div>', { label: "성경 고르기", cls: "tall" }), box = $("#pk", el);
   const draw = () => {
     const bk = D.books[b - 1], grid = (n, cur) => `<div class="grid6">${Array.from({ length: n }, (_, i) => `<button data-n="${i + 1}" ${i + 1 === cur ? 'aria-current="true"' : ""} class="${step === "c" && S.read[`${b}.${i + 1}`] ? "rd" : ""}">${i + 1}</button>`).join("")}</div>`;
@@ -234,7 +244,7 @@ function markRead(k, on = true) { if (on) { S.read[k] = dayKey(); markDay(); } e
 
 // ── 누르기 ──
 const A = {
-  close: dismiss, search: (d) => searchSheet(d.q || ""), type: typeSheet, picker: () => picker(), retry: () => route(),
+  close: dismiss, search: (d) => searchSheet(d.q || ""), type: typeSheet, picker: (d) => (d.b ? picker(+d.b, "c") : picker()), retry: () => route(),
   theme: () => { S.set.theme = isDark() ? "light" : "dark"; save(); applyTheme(); },
   "set-theme": (d) => { S.set.theme = d.t; save(); applyTheme(); refresh(); },
   seen: () => { S.seen = true; save(); route(); },
@@ -251,7 +261,17 @@ const A = {
   },
   fav: (d) => { const id = +d.id, i = S.fav.indexOf(id); if (i < 0) S.fav.push(id); else S.fav.splice(i, 1); save(); refresh(); },
   "theme-h": (d, el) => { const on = el.getAttribute("aria-pressed") !== "true"; $$("#hth button").forEach((b) => b.setAttribute("aria-pressed", b === el && on)); drawHymns(); },
-  read: (d) => { const on = !S.read[d.k]; markRead(d.k, on); if (save()) toast(on ? "한 장을 더 걸었어요" : "읽음 표시를 지웠어요"); refresh(); },
+  read: (d) => { const on = !S.read[d.k], r = H.gain(() => markRead(d.k, on)); if (r.ok) toast(r.badge || (on ? "한 장을 더 걸었어요" : "읽음 표시를 지웠어요")); refresh(); },
+  amen: (d, el) => H.amen(d.k, el),
+  wise: (d) => { H.wiseDone(d.kind, d.c); refresh(); },
+  pick: (d, el) => H.pickOption(+d.i, el), qnext: () => route(), say: H.say,
+  cal: (d) => { H.moveMonth(+d.n); refresh(); }, "cal-day": (d) => { H.chooseDay(d.k); refresh(); },
+  name: () => openSheet(H.nameSheet(), { label: "기도문에 들어가는 이름" }),
+  "name-skip": () => { S.name = ""; S.asked = true; save(); dismiss(); refresh(); },
+  ics: () => { saveFile(new Blob([prayerICS(appUrl())], { type: "text/calendar;charset=utf-8" }), "prayer-times.ics"); toast("캘린더 파일을 만들었어요. 열면 기도 시간이 들어가요"); },
+  plus: () => openSheet(H.plusHTML(), { label: "친구 초대와 플러스 안내" }),
+  invite: async () => { if (!navigator.share) return A["invite-copy"](); try { await navigator.share({ title: "말씀과 찬송", text: "함께 기도하고 말씀 읽어요. 광고 없는 무료 성경 앱이에요.", url: appUrl() }); } catch (e) { if (e.name !== "AbortError") A["invite-copy"](); } },
+  "invite-copy": () => copyText(appUrl(), "초대 링크를 복사했어요"),
   "table-b": (d) => {
     const b = +d.b, bk = D.books[b - 1];
     const el = openSheet(`<h2>${bk.n}</h2><p class="fine">읽은 장을 눌러 표시하세요.</p><div class="grid6">${bk.v.map((_, i) => `<button data-k="${b}.${i + 1}" aria-pressed="${!!S.read[`${b}.${i + 1}`]}">${i + 1}</button>`).join("")}</div><a class="btn soft wide" href="#/bible/${b}/1">${bk.n} 읽기</a>`, { label: `${bk.n} 통독표`, onClose: refresh });
@@ -262,14 +282,16 @@ const A = {
   "plan-restart": (d) => { S.plans[d.id] = { start: dayKey(), done: {} }; save(); route(); },
   "plan-done": (d) => {
     const p = getPlan(d.id), n = +d.d;
-    S.plans[d.id].done[n] = dayKey(); markDay();
-    if (!p.topic) p.make()[n - 1].forEach((r) => { const q = readRef(r); markRead(`${q.b}.${q.c}`); });
-    if (save()) toast(n === p.len ? "완주를 축하해요" : `${n}일째를 마쳤어요`);
+    const r = H.gain(() => {
+      S.plans[d.id].done[n] = dayKey(); markDay();
+      if (!p.topic) p.make()[n - 1].forEach((x) => { const q = readRef(x); markRead(`${q.b}.${q.c}`); });
+    });
+    if (r.ok) toast(r.badge || (n === p.len ? "완주를 축하해요" : `${n}일째를 마쳤어요`));
     route();
   },
   "plan-undo": (d) => { delete S.plans[d.id].done[d.d]; save(); refresh(); },
   "plan-quit": (d) => { const el = openSheet('<h2>이 계획을 그만둘까요?</h2><p>완료 표시가 지워져요. 읽은 장 기록과 메모는 남아요.</p><div class="two"><button class="btn" data-a="close">계속 걷기</button><button class="btn ghost" id="qq">그만두기</button></div>', { label: "계획 그만두기" }); $("#qq", el).onclick = () => { delete S.plans[d.id]; save(); go("#/me"); }; },
-  export: () => { const u = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })), a = Object.assign(document.createElement("a"), { href: u, download: `말씀기록_${dayKey()}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); toast("백업 파일을 만들었어요"); },
+  export: () => { saveFile(new Blob([JSON.stringify(S)], { type: "application/json" }), `말씀기록_${dayKey()}.json`); toast("백업 파일을 만들었어요"); },
   offline: async (d, el) => {
     if (!("caches" in window)) return toast("이 브라우저에서는 저장할 수 없어요");
     const s = $("#off"), all = D.books.map((_, i) => `data/search/${i + 1}.json`);
@@ -283,13 +305,14 @@ const A = {
     el.disabled = false;
   },
 };
+function saveFile(blob, name) { const u = URL.createObjectURL(blob); Object.assign(document.createElement("a"), { href: u, download: name }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 function drawHymns() { $("#hlist").innerHTML = V.hymnList($("#hq").value, $('#hth [aria-pressed="true"]')?.dataset.t || ""); }
 
 document.addEventListener("click", (e) => {
   const link = e.target.closest('#overlay a[href^="#"]');
   if (link) { e.preventDefault(); return go(link.getAttribute("href")); }
   const card = e.target.closest('a[href^="#/ask/"]');
-  if (card && V.TOPIC(card.hash.slice(6))) { e.preventDefault(); return goAsk(card.hash.slice(6)); }
+  if (card && V.TOPIC(card.hash.slice(6))) { e.preventDefault(); return goAsk(card.hash.slice(6), [], !!card.dataset.mood); }
   const same = e.target.closest('a[href^="#"]');
   if (same && same.getAttribute("href") === location.hash) { e.preventDefault(); main.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" }); return; }
   const act = e.target.closest("[data-a]");
@@ -311,6 +334,13 @@ document.addEventListener("keydown", (e) => {
   }
 });
 document.addEventListener("submit", (e) => {
+  if (e.target.dataset.f === "name") {
+    e.preventDefault();
+    S.name = cleanName(e.target.n.value); S.asked = true;
+    save(); document.activeElement?.blur(); dismiss(); refresh();
+    if (S.name) H.bless(S.name);
+    return;
+  }
   if (e.target.dataset.f !== "ask") return;
   e.preventDefault();
   e.target.q.blur();
@@ -343,5 +373,6 @@ if (history.state?.sheet) history.replaceState(null, "");
 onSaveFail(() => toast("저장 공간이 부족해 기록하지 못했어요"));
 applyTheme();
 rubberBand(main, view);
+H.startClock(() => { if (!$("#stage") && !$(".sheet") && document.activeElement?.tagName !== "INPUT" && /^#?$|^#\/(today|pray|prov|psalm|quiz|me)/.test(location.hash)) refresh(); });
 boot();
 if ("serviceWorker" in navigator && location.protocol !== "file:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

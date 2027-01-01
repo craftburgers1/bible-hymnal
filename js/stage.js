@@ -29,7 +29,7 @@ export function closeStage() {
   end();
 }
 
-export function openStage({ text, ref, back, opened, onOpen, onBack }) {
+export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과 찬송", onOpen, onBack }) {
   closeStage();
   const still = calm(), ac = new AbortController(), on = (el, ev, f, o) => el.addEventListener(ev, f, { signal: ac.signal, ...o });
   const st = document.createElement("section");
@@ -70,7 +70,7 @@ export function openStage({ text, ref, back, opened, onOpen, onBack }) {
     anims.forEach((a) => a.cancel()); anims.clear(); cancelAnimationFrame(raf);
     foil.remove(); scr.textContent = text; st.className = "open";
     front.removeAttribute("aria-hidden"); foot.inert = false;
-    ctl.textContent = "뒷면 · 묵상과 찬송"; ctl.hidden = false;
+    ctl.textContent = more; ctl.hidden = false;
     blob ||= drawAnswer(text, ref);
     blob.catch(() => {});
     onOpen();
@@ -102,7 +102,7 @@ export function openStage({ text, ref, back, opened, onOpen, onBack }) {
   function turn() {
     const b = st.classList.toggle("flipped");
     front.inert = !b ? false : true; backEl.inert = !b;
-    ctl.textContent = b ? "앞면 · 말씀 보기" : "뒷면 · 묵상과 찬송";
+    ctl.textContent = b ? "앞면 · 말씀 보기" : more;
     (b ? backEl : front).focus({ preventScroll: true });
   }
   const act = () => (state === "veil" ? openCard() : state === "opening" ? (timers.forEach(clearTimeout), settle()) : turn());

@@ -1,4 +1,6 @@
 import { S, dayKey, addDays, streak } from "./store.js";
+import { dayNo } from "./daily.js";
+import { loopCard, moodGrid, calendar, badgeRow } from "./habit.js";
 import { D, chapter, chName, refName, refHash, refText, readRef, findHymns, hymnsFor } from "./data.js";
 import { PLANS, STAGES, getPlan, nextDay } from "./plans.js";
 import { esc, icon } from "./ui.js";
@@ -6,12 +8,11 @@ import { esc, icon } from "./ui.js";
 export const HYMN_NOTE = "가사는 저작권이 끝난 1935년판 『신편찬송가』를 오늘날 맞춤법으로 옮긴 것이라, 지금 교회에서 부르는 가사와 조금 다를 수 있어요.";
 export const TOPIC = (id) => D.topics.find((t) => t.id === id);
 export const HYMN = (id) => D.hymns.find((h) => h.id === id);
-const dayNo = () => Math.floor(addDays(new Date(), 0).getTime() / 864e5 + 0.5);
 export const todayRef = () => D.curated.daily[dayNo() % D.curated.daily.length];
 
 export const head = (title, right = "", left = "") => `<header class="bar"><div class="bar-l">${left}<h1>${title}</h1></div><div class="bar-r">${right}</div></header>`;
 const searchBtn = `<button class="ic" data-a="search" aria-label="성경·찬송 찾기">${icon("search")}</button>`;
-const backBtn = (h) => `<a class="ic" href="${h}" aria-label="돌아가기">${icon("left")}</a>`;
+export const backBtn = (h) => `<a class="ic" href="${h}" aria-label="돌아가기">${icon("left")}</a>`;
 
 export const hymnRow = (h, why = "") => `<a class="row hymn" href="#/hymn/${h.id}"><b class="no">${h.n}</b><span class="grow"><strong>${esc(h.t)}</strong><small>${esc(why || h.v[0][0] + " " + (h.v[0][1] || ""))}</small></span>${icon("right")}</a>`;
 export async function verseCard(r, card = true) {
@@ -20,7 +21,7 @@ export async function verseCard(r, card = true) {
 
 const sample = async (t) => `<article class="answer"><p class="q">“${esc(t.q)}”</p><p class="a">${esc(t.a)}</p>${await verseCard(t.d[0])}${hymnRow(HYMN(t.h[0]))}</article>`;
 // 말씀 카드의 뒷면
-export async function backHTML(t, also = []) {
+export async function backHTML(t, also = [], mood = false) {
   const plan = `topic:${t.id}`, near = also.map(TOPIC).filter(Boolean);
   return `<p class="a">${esc(t.a)}</p><div class="medit"><small>한 줄 묵상</small><p>${esc(t.m)}</p></div>
   <h3>더 읽을 말씀</h3>${(await Promise.all(t.d.slice(1, 3).map((r) => verseCard(r, false)))).join("")}
@@ -28,6 +29,7 @@ export async function backHTML(t, also = []) {
   <div class="pray"><small>짧은 기도</small><p>${esc(t.p)}</p></div>
   <a class="btn wide" href="#/plan/${plan}">${S.plans[plan] ? "7일 묵상 이어 가기" : "이 마음으로 7일 묵상 시작"}</a>
   ${near.length ? `<h3>혹시 이런 마음도 있나요?</h3><div class="chips">${near.map((n) => `<a class="chip" href="#/ask/${n.id}">${esc(n.label)}</a>`).join("")}</div>` : ""}
+  ${mood ? '<a class="btn soft wide" href="#/ask">다른 마음 이야기하기</a>' : ""}
   <p class="fine">성경전서 개역한글판(1961) · 대한성서공회<br>미리 준비해 둔 안내예요. 목회 상담이나 의료·법률 상담을 대신하지 않아요.</p>`;
 }
 export function crisisHTML(why) {
@@ -46,15 +48,15 @@ export async function today() {
   const date = new Date().toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
   const chips = ["anxiety", "tired", "sleep", "lonely", "money", "thanks"].map((id) => `<a class="chip" href="#/ask/${id}">${esc(TOPIC(id).q)}</a>`).join("");
   const askCard = S.seen
-    ? `<section class="card askcard"><h2>오늘 마음은 어떠세요?</h2>${askForm()}<div class="chips scroll">${chips}</div><div id="demo" aria-live="polite"></div></section>`
-    : `<section class="card hero"><h2>마음을 말하면,<br>말씀이 옵니다</h2><p class="sub">눌러 보세요. 말씀 카드로 답해 드려요.</p><div class="chips scroll">${chips}</div><div id="demo" aria-live="polite">${await sample(t)}</div>${askForm()}<button class="btn wide" data-a="seen">시작하기</button><p class="fine">광고 없음 · 로그인 없음 · 기록은 이 기기에만 저장</p></section>`;
+    ? `<section class="card askcard"><h2>오늘 마음은 어떠세요?</h2>${moodGrid()}${askForm()}<div class="chips scroll">${chips}</div><div id="demo" aria-live="polite"></div></section>`
+    : `<section class="card hero"><h2>마음을 말하면,<br>말씀이 옵니다</h2><p class="sub">눌러 보세요. 말씀 카드로 답해 드려요.</p>${moodGrid()}<div class="chips scroll">${chips}</div><div id="demo" aria-live="polite">${await sample(t)}</div>${askForm()}<button class="btn wide" data-a="seen">시작하기</button><p class="fine">광고 없음 · 로그인 없음 · 기록은 이 기기에만 저장</p></section>`;
   const active = Object.keys(S.plans).map((id) => ({ p: getPlan(id), rec: S.plans[id] })).filter((x) => x.p && nextDay(x.p, x.rec));
   const l = S.last;
   return head(`<small>${date}</small>${hi}`, `${searchBtn}<button class="ic" data-a="theme" aria-label="밝기 바꾸기">${icon("moon")}</button>`) + `
-  ${askCard}
+  ${loopCard()}${askCard}
   <section class="card day"><small class="eyebrow">오늘의 말씀</small><p class="scr big">${esc(await refText(r))}</p><a class="ref" href="${refHash(r)}">${refName(r)} ${icon("right")}</a><div class="two"><button class="btn" data-a="card" data-r="${r}">${icon("card")}카드로 나누기</button><button class="btn soft" data-a="card" data-r="${r}" data-wall="1">배경화면 저장</button></div></section>
   <a class="card go" href="${l ? `#/bible/${l.b}/${l.c}/${l.v}` : "#/bible/43/1"}"><span class="grow"><small class="eyebrow">${l ? "이어 읽기" : "처음이라면"}</small><strong>${l ? refName({ ...l }) : "요한복음 1장부터"}</strong></span>${icon("right")}</a>
-  <section class="card"><div class="rowhead"><h2>${n ? `${n}일째 이어 걷는 중` : "오늘 첫걸음을 떼어 볼까요"}</h2><span class="flame">${icon("flame")}</span></div>${week()}
+  <section class="card"><div class="rowhead"><h2>${n ? "걷고 있는 길" : "오늘 첫걸음을 떼어 볼까요"}</h2></div>${week()}
   ${active.length ? active.slice(0, 2).map(({ p, rec }) => planRow(p, rec)).join("") : `<a class="row" href="#/plan/psalm7"><span class="grow"><strong>7일 시편의 위로</strong><small>짧게 시작하는 첫 챌린지</small></span>${icon("right")}</a>`}</section>
   <section><h2 class="sec">오늘의 찬송</h2><div class="card list">${hymnRow(D.hymns[dayNo() % D.hymns.length])}</div></section>`;
 }
@@ -69,6 +71,14 @@ function planRow(p, rec) {
 }
 
 // ── 성경 ──
+export function bibleHome() {
+  const l = S.last, books = (f, t) => `<div class="grid3">${D.books.slice(f, t).map((x, i) => `<button data-a="picker" data-b="${f + i + 1}">${x.n}</button>`).join("")}</div>`;
+  const go = l ? `#/bible/${l.b}/${l.c}/${l.v}` : "#/bible/43/1", rec = S.recent.map((k) => k.split(".").map(Number)).filter(([b, c]) => D.books[b - 1]?.v[c - 1]);
+  return head("성경", searchBtn) + `
+  <a class="card go cont" href="${go}"><span class="grow"><small class="eyebrow">${l ? "이어서 읽기" : "처음이라면"}</small><strong>${l ? chName(l.b, l.c) : "요한복음 1장부터"}</strong>${l && l.v > 1 ? `<small> ${l.v}절부터</small>` : ""}</span>${icon("right")}</a>
+  ${rec.length ? `<h2 class="sec">최근 읽은 곳</h2><div class="chips recent">${rec.map(([b, c]) => `<a class="chip" href="#/bible/${b}/${c}">${chName(b, c)}</a>`).join("")}</div>` : ""}
+  <h2 class="sec">구약</h2>${books(0, 39)}<h2 class="sec">신약</h2>${books(39, 66)}<p class="fine src">성경전서 개역한글판(1961) · 대한성서공회</p>`;
+}
 let glossRe;
 export function gloss(t, seen) { // 밑줄은 한 장에서 낱말마다 처음 한 번만
   if (!S.set.gloss) return esc(t);
@@ -140,18 +150,23 @@ export function me() {
   const n = streak(S.days), readN = Object.keys(S.read).length, total = 1189;
   const mine = Object.keys(S.plans).map((id) => [getPlan(id), S.plans[id]]).filter(([p]) => p);
   return head("나의 길", searchBtn) + `
-  <section class="card"><div class="stats"><div><b>${n}</b><small>일 연속</small></div><div><b>${Object.keys(S.days).length}</b><small>일 함께함</small></div><div><b>${(readN / total * 100).toFixed(readN && readN < 119 ? 1 : 0)}</b><small>% 통독</small></div></div>${week()}</section>
+  <section class="card"><div class="stats"><div><b>${n}</b><small>일 연속</small></div><div><b>${Object.keys(S.days).length}</b><small>일 함께함</small></div><div><b>${(readN / total * 100).toFixed(readN && readN < 119 ? 1 : 0)}</b><small>% 통독</small></div></div></section>
+  ${calendar()}${badgeRow()}
   ${mine.length ? `<h2 class="sec">걷고 있는 길</h2><div class="card list">${mine.map(([p, r]) => planRow(p, r)).join("")}</div>` : ""}
   <h2 class="sec">챌린지와 읽기 계획</h2><div class="card list">${PLANS.filter((p) => !S.plans[p.id]).map((p) => planRow(p)).join("") || '<p class="empty">모든 계획을 시작하셨어요.</p>'}</div>
   <h2 class="sec">내 기록</h2><div class="card list">
     ${[["통독표", `${readN}/${total}장`, "#/table"], ["책갈피", `${Object.keys(S.bm).length}개`, "#/notes/bm"], ["형광펜", `${Object.keys(S.hl).length}개`, "#/notes/hl"], ["묵상 메모", `${Object.keys(S.memo).length}개`, "#/notes/memo"]].map(([a, x, u]) => `<a class="row" href="${u}"><span class="grow"><strong>${a}</strong></span><small>${x}</small>${icon("right")}</a>`).join("")}</div>
+  <h2 class="sec">기도와 함께</h2><div class="card list">
+    <button class="row" data-a="ics"><span class="grow"><strong>휴대폰 캘린더에 기도 시간 넣기</strong><small>아침 6시 · 낮 12시 · 밤 9시, 매일 알림</small></span>${icon("cal")}</button>
+    <button class="row" data-a="name"><span class="grow"><strong>기도문에 들어가는 이름</strong><small>${S.name ? `${esc(S.name)} · ` : ""}이 기기에만 저장돼요</small></span>${icon("pen")}</button>
+    <button class="row" data-a="plus"><span class="grow"><strong>친구 초대와 플러스 안내</strong><small>지금은 모두 무료예요</small></span>${icon("gift")}</button></div>
   <h2 class="sec">설정</h2><div class="card list">
     <div class="row"><span class="grow"><strong>화면 색</strong></span><div class="seg">${[["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]].map(([k, l]) => `<button data-a="set-theme" data-t="${k}" aria-pressed="${S.set.theme === k}">${l}</button>`).join("")}</div></div>
     <button class="row" data-a="type"><span class="grow"><strong>글자 크기와 줄 간격</strong></span>${icon("right")}</button>
     <button class="row" data-a="offline"><span class="grow"><strong>성경 전체를 이 기기에 저장</strong><small id="off">인터넷 없이도 읽기 · 저장 공간 약 4.5MB (내려받기 약 1.3MB)</small></span>${icon("down")}</button>
     <button class="row" data-a="export"><span class="grow"><strong>내 기록 백업 파일 만들기</strong><small>기기를 바꾸거나 브라우저를 비우기 전에</small></span>${icon("share")}</button>
     <label class="row"><span class="grow"><strong>백업 파일 불러오기</strong><small>지금 기록을 백업 내용으로 바꿔요</small></span><input id="imp" class="vh" type="file" accept="application/json,.json">${icon("down")}</label></div>
-  <h2 class="sec">출처와 저작권</h2><div class="card about"><p><b>성경</b> 성경전서 개역한글판(1961), 대한성서공회. 저작재산권 보호기간이 2011년 12월 31일 끝났습니다. 본문은 바꾸지 않았습니다.</p><p><b>찬송</b> 『신편찬송가』(1935) 가운데 원작자의 저작권 만료를 확인한 ${D.hymns.length}곡. 원문 출처는 위키문헌입니다.</p><p><b>관련 구절</b> OpenBible.info (CC BY 4.0). 성구 표기를 개역한글판에 맞추고 상위 6개만 담았습니다.</p><p><b>개인정보</b> 회원가입, 광고, 추적이 없습니다. 모든 기록은 이 기기에만 저장됩니다.</p></div>`;
+  <h2 class="sec">출처와 저작권</h2><div class="card about"><p><b>약속</b> 성경과 찬송가 원문 읽기는 영구 무료입니다. 광고는 넣지 않습니다.</p><p><b>성경</b> 성경전서 개역한글판(1961), 대한성서공회. 저작재산권 보호기간이 2011년 12월 31일 끝났습니다. 본문은 바꾸지 않았습니다.</p><p><b>찬송</b> 『신편찬송가』(1935) 가운데 원작자의 저작권 만료를 확인한 ${D.hymns.length}곡. 원문 출처는 위키문헌입니다.</p><p><b>관련 구절</b> OpenBible.info (CC BY 4.0). 성구 표기를 개역한글판에 맞추고 상위 6개만 담았습니다.</p><p><b>새로 쓴 글</b> 묵상, 기도문, 퀴즈 문제는 AI의 도움으로 쓴 참고용 글이며 아직 목회자의 감수를 받지 않았습니다.</p><p><b>개인정보</b> 회원가입, 광고, 추적이 없습니다. 모든 기록은 이 기기에만 저장됩니다.</p></div>`;
 }
 export async function plan(id) {
   const p = getPlan(id), back = backBtn("#/me");

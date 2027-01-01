@@ -3,6 +3,8 @@ const KEY = "bh1";
 const DEFAULTS = {
   set: { theme: "auto", fs: 19, lh: 1.95, serif: true, gloss: true, hfs: 20, hlh: 1.8, align: "center" },
   last: null, hl: {}, bm: {}, memo: {}, read: {}, days: {}, fav: [], plans: {}, seen: false,
+  // 습관: 날짜별 기도(m·d·n), 마친 퀴즈, 읽은 잠언 장·시편 편, 최근 읽은 장, 풀던 문제, 기도문에 넣을 이름
+  pray: {}, quiz: {}, prov: {}, psalm: {}, recent: [], qz: null, name: "", asked: false,
 };
 const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
 
@@ -25,6 +27,15 @@ export function sanitize(raw) {
   for (const [k, p] of Object.entries(isObj(raw.plans) ? raw.plans : {}))
     if (/^[a-z0-9:]+$/.test(k) && isObj(p) && day(p.start)) out.plans[k] = { start: p.start, done: pick(p.done, /^\d{1,3}$/, day) };
   out.seen = raw.seen === true;
+  const nth = (max) => (v) => Number.isInteger(v) && v >= 1 && v <= max;
+  out.pray = pick(raw.pray, D, (v) => typeof v === "string" && /^[mdn]{1,3}$/.test(v) && new Set(v).size === v.length);
+  out.quiz = pick(raw.quiz, D, (v) => v === 1);
+  out.prov = pick(raw.prov, D, nth(31));
+  out.psalm = pick(raw.psalm, D, nth(150));
+  out.recent = Array.isArray(raw.recent) ? raw.recent.filter((x) => typeof x === "string" && /^\d{1,2}\.\d{1,3}$/.test(x)).slice(0, 5) : [];
+  if (isObj(raw.qz) && day(raw.qz.d) && nth(4)(raw.qz.i)) out.qz = { d: raw.qz.d, i: raw.qz.i };
+  if (typeof raw.name === "string") out.name = raw.name.trim().slice(0, 12);
+  out.asked = raw.asked === true;
   return out;
 }
 
@@ -51,3 +62,4 @@ export function streak(days, now = new Date()) {
   return n;
 }
 export function markDay() { S.days[dayKey()] = 1; }
+export function markRecent(k) { S.recent = [k, ...S.recent.filter((x) => x !== k)].slice(0, 5); }

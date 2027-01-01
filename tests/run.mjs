@@ -60,4 +60,57 @@ const T = new Date(2027, 0, 2), days = Object.fromEntries([1, 2, 3].map((i) => [
 assert.equal(streak(days, T), 3); days[dayKey(T)] = 1; assert.equal(streak(days, T), 4); assert.equal(streak({}, T), 0);
 const bad = sanitize({ set: { theme: '"><img>', fs: "x" }, hl: { "1.1.1": '"onx', "1.1.2": "y", "<b>": "y" }, memo: { "1.1.1": "x" }, plans: { "<i>": { start: "2027-01-01" }, john21: { start: "2027-01-01", done: { 1: "2027-01-01", x: 1 } } } });
 assert.equal(bad.set.theme, "auto"); assert.equal(bad.set.fs, 19); assert.deepEqual(bad.hl, { "1.1.2": "y" }); assert.deepEqual(bad.memo, {}); assert.deepEqual(Object.keys(bad.plans), ["john21"]); assert.deepEqual(bad.plans.john21.done, { 1: "2027-01-01" });
+
+// ── 매일 돌아오는 자리 ──
+const Y = await import("../js/daily.js");
+const { PLUS, verifyInvite } = await import("../js/plus.js");
+const dev = J("devotional.json"), wis = J("wisdom.json"), quiz = J("quiz.json");
+const bibleText = (r) => { const q = readRef(r), v = J(`bible/${q.b}/${q.c}.json`).v.slice(q.v - 1, q.to || q.v); assert.ok(v.length && v.every(Boolean), r); return v.join(" "); };
+const day = (i) => new Date(2027, 0, 1 + i), uniq = (a) => new Set(a).size === a.length;
+// 본문은 원문 그대로, 묵상·기도는 모두 다르고 이름 자리는 기도마다 하나
+for (const k of ["m", "d", "n"]) {
+  assert.ok(dev[k].length >= 90);
+  for (const x of dev[k]) { assert.equal(x.t, bibleText(x.r), x.r); assert.equal(x.p.match(/\{[^}]+\}/g)?.length, 1, x.r); for (const n of ["", "민수", "영훈", "Amy"]) { const t = Y.fillName(x.p, n); assert.ok(!/[{}]|undefined/.test(t) && t.includes(n), t); } }
+  assert.ok(uniq(Array.from({ length: 90 }, (_, i) => Y.prayerOf(dev, k, day(i)).r)));
+}
+const allDev = [...dev.m, ...dev.d, ...dev.n];
+for (const f of ["r", "a", "p"]) assert.ok(uniq(allDev.map((x) => x[f])), f);
+assert.equal(Y.fillName("{를} {가} {와} {의} {에게}", "영훈"), "영훈을 영훈이 영훈과 영훈의 영훈에게"); assert.equal(Y.fillName("{를} {의}", "민수"), "민수를 민수의"); assert.equal(Y.fillName("{를} {의} {가}"), "저를 제 제가");
+// 시간대와 카운트다운
+const T8 = (h, m = 0, s = 0) => new Date(2027, 0, 31, h, m, s);
+assert.deepEqual([5, 6, 11, 12, 20, 21, 23].map((h) => Y.slotNow(T8(h))?.k), [undefined, "m", "m", "d", "d", "n", "n"]);
+{ const x = Y.nextSlot(T8(14, 49, 21)); assert.equal(x.slot.k, "n"); assert.equal(Y.hms(x.at - T8(14, 49, 21)), "06:10:39"); const z = Y.nextSlot(T8(21)); assert.equal(z.slot.k, "m"); assert.equal(Y.hms(z.at - T8(21)), "09:00:00"); }
+// 잠언은 날짜=장, 시편은 150편 순환
+assert.equal(wis.prov.length, 31); assert.equal(wis.psalm.length, 150);
+wis.prov.forEach((l, i) => l.forEach((x) => { assert.equal(readRef(x.r).b, 20); assert.equal(readRef(x.r).c, i + 1); assert.equal(x.t, bibleText(x.r)); }));
+wis.psalm.forEach((x, i) => { assert.equal(readRef(x.r).c, i + 1); assert.equal(x.t, bibleText(x.r)); });
+for (let i = 0; i < 400; i++) assert.equal(readRef(Y.proverbOf(wis, day(i)).r).c, day(i).getDate());
+assert.ok(uniq(Array.from({ length: 150 }, (_, i) => Y.psalmOf(wis, day(i)).r)));
+// 퀴즈: 근거 낱말이 실제 본문에 있고, 보기 넷이 모두 다르며, 한 달 안에 같은 문제가 없다
+assert.ok(quiz.length >= 200 && quiz.length <= 300 && uniq(quiz.map((q) => q.q)));
+for (const q of quiz) { assert.equal(q.t, bibleText(q.r), q.r); assert.ok(q.t.includes(q.k), `${q.q} → ${q.k}`); assert.equal(new Set([q.a, ...q.w]).size, 4, q.q); assert.ok([1, 2, 3].includes(q.lv)); }
+for (let i = 0; i < 400; i++) { const l = Y.quizOf(quiz, day(i)); assert.deepEqual(l, Y.quizOf(quiz, new Date(2027, 0, 1 + i, 23, 59))); assert.equal(l.length, 5); assert.ok(l.every((q) => q.o.length === 4 && q.o.includes(q.a))); }
+assert.ok(uniq(Array.from({ length: 30 }, (_, i) => Y.quizOf(quiz, day(i)).map((q) => q.q)).flat()));
+{ const spot = [0, 0, 0, 0]; for (let i = 0; i < 200; i++) Y.quizOf(quiz, day(i)).forEach((q) => spot[q.o.indexOf(q.a)]++); assert.ok(Math.min(...spot) > 150, String(spot)); }
+// 문양: 하루 한 조각, 열두 조각이면 다음 문양
+const qd = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [dayKey(day(i)), 1]));
+assert.deepEqual([0, 1, 12, 13, 48, 49].map((n) => { const p = Y.puzzle(qd(n)); return [p.art, p.got]; }), [[0, 0], [0, 1], [0, 12], [1, 1], [3, 12], [0, 1]]);
+assert.deepEqual([...Y.CELLS].sort((a, b) => a - b), Array.from({ length: 12 }, (_, i) => i));
+// 연속과 배지
+assert.equal(Y.bestStreak({ "2027-02-27": 1, "2027-02-28": 1, "2027-03-01": 1, "2027-03-05": 1 }), 3); assert.equal(Y.bestStreak({}), 0);
+assert.equal(Y.BADGES.length, 12);
+const got = (S) => Y.badgeState(S).filter((b) => b.on).map((b) => b.id), zero = sanitize(null);
+assert.deepEqual(got(zero), []);
+assert.deepEqual(got({ ...zero, pray: { "2027-01-01": "mdn", "2027-01-02": "mdn", "2027-01-03": "mdn", "2027-01-04": "m" }, days: qd(4), quiz: qd(5), read: { "40.1": "2027-01-01" } }), ["pray1", "st3", "pray10", "quiz1", "quiz5", "nt"]);
+assert.deepEqual(got({ ...zero, psalm: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [dayKey(day(i)), 1])) }), []); // 같은 시편 서른 번은 서른 편이 아니다
+assert.equal(Y.badgeState({ ...zero, read: Object.fromEntries(D.books.flatMap((b, i) => b.v.map((_, c) => [`${i + 1}.${c + 1}`, "2027-01-01"]))) }).find((b) => b.id === "bible").on, true);
+{ const m = Y.monthCells({ ...zero, days: qd(5) }, 2027, 0); assert.equal(m.sum, 5); assert.equal(m.days.length, 31); assert.equal(m.lead, 5); assert.equal(Y.monthCells(zero, 2028, 1).days.length, 29); }
+// 캘린더 파일
+{ const c = Y.prayerICS("https://example.com/", T8(9)); assert.equal(c.match(/BEGIN:VEVENT/g).length, 3); assert.equal(c.match(/RRULE:FREQ=DAILY/g).length, 3); assert.equal(c.match(/BEGIN:VALARM/g).length, 3); for (const h of ["06", "12", "21"]) assert.ok(c.includes(`DTSTART:20270131T${h}0000\r\n`)); assert.ok(c.split("\r\n").every((l) => Buffer.byteLength(l) <= 75) && !/[^\r]\n/.test(c)); }
+// 유료화는 꺼져 있고 초대를 꾸며 내지 않는다
+assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, INVITE_DAYS: 3 }); assert.equal(await verifyInvite(), null);
+// 새 기록도 모양이 맞는 것만
+{ const s = sanitize({ pray: { "2027-01-01": "mn", "2027-01-02": "mm", "2027-01-03": "<b>" }, quiz: { "2027-01-01": 1, x: 1 }, prov: { "2027-01-01": 32, "2027-01-02": 2 }, psalm: { "2027-01-01": 150 }, recent: ["40.3", "<i>", 5], qz: { d: "2027-01-01", i: 9 }, name: " 가나다라마바사아자차카타파하 " });
+  assert.deepEqual([s.pray, s.quiz, s.prov, s.psalm, s.recent, s.qz, s.name], [{ "2027-01-01": "mn" }, { "2027-01-01": 1 }, { "2027-01-02": 2 }, { "2027-01-01": 150 }, ["40.3"], null, "가나다라마바사아자차카타"]); }
+console.log("매일:", dev.m.length, "일 × 3 기도 ·", quiz.length, "문항 ·", Y.BADGES.length, "배지 ·", Y.ARTS.length, "문양 ×", Y.PIECES, "조각");
 console.log("모두 통과:", n, "절 ·", D.hymns.length, "곡 ·", D.topics.length, "주제");

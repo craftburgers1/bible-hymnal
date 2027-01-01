@@ -10,6 +10,7 @@ const DEFAULTS = {
   trial: null, bonus: {}, heard: {}, code: "", ref: "",
   // 간증 나눔에서 숨긴 작성자(서버가 지은 표시)
   blocks: [],
+  opening: true, // 앱을 켤 때 말씀 화면
   sound: true, // 앱 안에서 울리는 기도 종소리
   // 말씀 알림: 때마다의 시각과 켬·끔, 배너를 숨겨 둘 때까지, 서버에 마지막으로 저장한 날, 첫 안내를 보았는지
   push: { times: { m: "06:00", d: "12:00", n: "21:00" }, enabled: { m: true, d: true, n: true }, hide: 0, synced: "", intro: 0 },
@@ -61,6 +62,7 @@ export function sanitize(raw) {
   if (CODE.test(raw.code)) out.code = raw.code;
   if (CODE.test(raw.ref) && raw.ref !== out.code) out.ref = raw.ref;
   if (Array.isArray(raw.blocks)) out.blocks = [...new Set(raw.blocks.filter((x) => typeof x === "string" && /^[0-9a-f]{32}$/.test(x)))].slice(-300);
+  if (typeof raw.opening === "boolean") out.opening = raw.opening;
   if (typeof raw.sound === "boolean") out.sound = raw.sound;
   if (isObj(raw.push)) {
     for (const k of ["m", "d", "n"]) {

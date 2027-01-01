@@ -169,6 +169,7 @@ export function me() {
   <h2 class="sec">설정</h2><div class="card list">
     ${loginRow()}
     <button class="row" data-a="settings"><span class="grow"><strong>목소리 · 글자 · 화면 설정</strong><small>${S.set.engine === "pulip" ? `${TONES[S.set.tone]} 목소리` : "휴대폰 기본 음성"} · 속도 ${rateText()} · 글자 ${S.set.fs}</small></span>${icon("gear")}</button>
+    <div class="row"><span class="grow"><strong>앱 켤 때 말씀 화면</strong><small>켤 때마다 오늘의 말씀으로 시작해요</small></span><button class="swt" role="switch" aria-checked="${S.opening}" aria-label="앱 켤 때 말씀 화면" data-a="opening-toggle"></button></div>
     <button class="row" data-a="offline"><span class="grow"><strong>성경 전체를 이 기기에 저장</strong><small id="off">인터넷 없이도 읽기 · 저장 공간 약 4.5MB (내려받기 약 1.3MB)</small></span>${icon("down")}</button>
     <button class="row" data-a="export"><span class="grow"><strong>내 기록 백업 파일 만들기</strong><small>기기를 바꾸거나 브라우저를 비우기 전에</small></span>${icon("share")}</button>
     <label class="row"><span class="grow"><strong>백업 파일 불러오기</strong><small>지금 기록을 백업 내용으로 바꿔요</small></span><input id="imp" class="vh" type="file" accept="application/json,.json">${icon("down")}</label></div>

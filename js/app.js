@@ -14,10 +14,12 @@ import { THEMES, LEVELS, refOf } from "./growth.js";
 import { authReady } from "./firebase-config.js";
 import * as N from "./push.js";
 import * as TM from "./testimony.js";
+import * as O from "./opening.js";
 import * as T from "./tts.js";
 import * as P from "./pulip.js";
 import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, copyText, calm } from "./ui.js";
 
+const ENTRY = { search: location.search, hash: location.hash }; // 열릴 때의 주소. arrive()가 정리하기 전에 적어 둔다
 const main = $("#main"), view = $("#view");
 const TABS = [["today", "오늘", "sun"], ["bible", "성경", "book"], ["hymns", "찬송", "note"], ["testimonies", "간증", "people"], ["ask", "묻기", "chat"], ["me", "나의 길", "path"]];
 const TAB_OF = { hymn: "hymns", testimony: "testimonies", plan: "me", table: "me", notes: "me", badges: "me", pray: "today", prov: "today", psalm: "today", quiz: "today" };
@@ -388,7 +390,7 @@ function showGate() {
   const busy = M.account === undefined;
   if (gate && gateBusy === busy) return;
   if (!gate) {
-    T.stop(); T.closeAsk(); closeSheet(true); closeStage();
+    T.stop(); T.closeAsk(); closeSheet(true); closeStage(); O.close(true);
     gate = document.createElement("div"); gate.id = "gate";
     document.body.append(gate); document.body.classList.add("gated");
   }
@@ -508,6 +510,11 @@ const A = {
   },
   "push-test": () => N.test().catch(() => toast("시험 알림을 보내지 못했어요")),
   "push-check": async () => { toast(await N.check() === "denied" ? "아직 알림이 막혀 있어요" : "이제 알림을 받을 수 있어요"); repaintPush(); },
+  "opening-amen": () => {
+    O.close();
+    if (!/^#?$|^#\/today$/.test(location.hash)) { history.replaceState(null, "", "#/today"); route(); }
+  },
+  "opening-toggle": (d, el) => { S.opening = !S.opening; save(); el.setAttribute("aria-checked", S.opening); },
   "sound-toggle": (d, el) => { S.sound = !S.sound; save(); el.setAttribute("aria-checked", S.sound); N.playChime(); },
   "push-slot": (d, el) => { const on = S.push.enabled[d.k] = !S.push.enabled[d.k]; el.setAttribute("aria-checked", on); pushChanged(); },
   "invite-sheet": M.inviteSheet,
@@ -592,6 +599,7 @@ document.addEventListener("click", (e) => {
 });
 A.verse = (d) => verseSheet(here.b, here.c, +d.v);
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("#opening")) return A["opening-amen"]();
   if (e.key === "Escape" && !$("#stage")) dismiss();
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".v")) { e.preventDefault(); verseSheet(here.b, here.c, +e.target.dataset.v); }
   const sh = $(".sheet");
@@ -633,6 +641,7 @@ async function boot() {
   booting = true;
   try { await loadCore(); } catch {
     booting = false;
+    O.close();
     view.innerHTML = '<div class="empty"><p>앱을 불러오지 못했어요.</p><p>인터넷 연결을 확인해 주세요.</p><button class="btn" data-a="retry">다시 시도</button></div>';
     return;
   }
@@ -640,8 +649,9 @@ async function boot() {
 }
 async function enter() {
   const card = /^#\/(ask|testimony)\//.test(location.hash); // 말씀 카드나 공유받은 간증으로 바로 들어온 날은 첫 안내를 다음으로 미룬다
+  O.fill();
   await route();
-  N.start().then(() => { if ($("#stage") || $(".sheet")) return; if (N.wantIntro() && !card) introSheet(); else if (/^#?$|^#\/(today|me)/.test(location.hash)) refresh(); });
+  N.start().then(() => O.done).then(() => { if ($("#stage") || $(".sheet")) return; if (N.wantIntro() && !card) introSheet(); else if (/^#?$|^#\/(today|me)/.test(location.hash)) refresh(); });
 }
 $("#tabs").innerHTML = TABS.map(([id, l, i]) => `<a href="#/${id}" data-t="${id}">${icon(i)}<span>${l}</span></a>`).join("");
 if (history.state?.sheet) history.replaceState(null, "");
@@ -650,5 +660,6 @@ applyTheme();
 rubberBand(main, view);
 arrive();
 H.startClock(() => { if (!$("#stage") && !$(".sheet") && document.activeElement?.tagName !== "INPUT" && /^#?$|^#\/(today|pray|prov|psalm|quiz|me)/.test(location.hash)) refresh(); });
+if (O.shouldOpening({ gated: gated(), setting: S.opening, seen: O.seen(), ...ENTRY })) { $('meta[name="theme-color"]').content = "#1c1611"; O.open(applyTheme); }
 route();
 if ("serviceWorker" in navigator && location.protocol !== "file:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

@@ -205,6 +205,20 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   for (const n of ["submitTestimony", "toggleAmenTestimony", "recordShareTestimony", "reportTestimony", "snsAuth", "claimInvite", "deleteAccount", "savePushToken", "removePushToken", "sendDailyWordPush"]) assert.ok(idx.includes(`export const ${n} = `), n);
   assert.ok(!/defineSecret\("GEMINI/.test(idx) && !/AIza/.test(idx)); assert.deepEqual(sanitize({ blocks: ["a".repeat(32), "a".repeat(32), "kakao_1", 3] }).blocks, ["a".repeat(32)]); assert.ok(JSON.parse(rd("sw.js").match(/SHELL = (\[.*?\])/)[1]).includes("data/testimonies.json"));
 }
+// ── 앱 켤 때 말씀 화면 ──
+{
+  const O = await import("../js/opening.js"), rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8"), app = rd("js/app.js"), js = rd("js/opening.js"), css = rd("css/app.css");
+  assert.deepEqual([null, {}, { opening: false }, { opening: "x" }, { opening: 0 }].map((x) => sanitize(x).opening), [true, true, false, true, true]);
+  const yes = { gated: false, setting: true, seen: false, search: "", hash: "" }, go = (o) => O.shouldOpening({ ...yes, ...o });
+  for (const o of [{}, { hash: "#/today" }, { hash: "#/testimonies" }, { hash: "#/me" }, { search: "?utm=1" }]) assert.equal(go(o), true, JSON.stringify(o));
+  for (const o of [{ gated: true }, { setting: false }, { seen: true }, { search: "?testimony=c-04" }, { search: "?ref=K7M2Q9X" }, { search: "?state=a" }, { search: "?code=a" }, { search: "?error=access_denied" }, { hash: "#/pray/m" }, { hash: "#/pray/m?amen=1" }, { hash: "#/testimony/c-04" }, { hash: "#/ask" }, { hash: "#/bible" }, { hash: "#/hymns" }, { hash: "#/ask/thanks" }, { hash: "#state=a&id_token=b" }]) assert.equal(go(o), false, JSON.stringify(o));
+  // 270절 모두 글자와 띄어쓰기가 원문 그대로이고, 1.2초 안에 펼쳐진다
+  for (const k of ["m", "d", "n"]) for (const x of dev[k]) { const h = O.verseHTML(x.t); assert.equal(h.replace(/<[^>]*>/g, ""), x.t); assert.ok(Math.max(...[...h.matchAll(/delay:([\d.]+)s/g)].map((m) => +m[1])) + .5 <= 1.2); }
+  const h = O.openingHTML(dev.m[0].t, "요한복음 1:5"); for (const t of ['role="dialog"', 'aria-modal="true"', "요한복음 1:5", 'data-a="opening-amen"', "🙏</span> 아멘</button>"]) assert.ok(h.includes(t), t);
+  assert.ok(/@media\(prefers-reduced-motion:reduce\)\{\*,\*:before,\*:after\{animation:none!important/.test(css) && /@keyframes op-w\{from\{/.test(css) && js.includes("now || calm()")); // 움직임을 줄인 설정이면 처음부터 다 보인다
+  assert.equal(js.match(/playChime\(\)/g).length, 1); assert.ok(/export function playChime\(\) \{\n  if \(!S\.sound\) return;/.test(rd("js/push.js"))); // 열 때 한 번, 종소리 설정을 따른다
+  assert.match(rd("js/views.js"), /role="switch" aria-checked="\$\{S\.opening\}" aria-label="앱 켤 때 말씀 화면" data-a="opening-toggle"/); assert.equal(app.match(/O\.open\(/g).length, 1); assert.ok(app.includes("closeStage(); O.close(true);") && JSON.parse(rd("sw.js").match(/SHELL = (\[.*?\])/)[1]).includes("js/opening.js"));
+}
 // ── 말씀 알림 ──
 {
   const N = await import("../js/push.js"), F = await import("../functions/push.js"), rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8"), idx = rd("functions/index.js");

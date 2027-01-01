@@ -92,7 +92,7 @@ export function amen(k, btn) {
   done.focus({ preventScroll: true });
   done.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" }); // 아래쪽 알림에 가리지 않게
 }
-const nameForm = (title) => `<form class="card namef" data-f="name"><h2>${title}</h2><p class="fine">이 기기에만 저장되고 밖으로 나가지 않아요. 비워 두어도 괜찮아요.</p><label class="field"><input name="n" maxlength="12" autocomplete="off" aria-label="이름" placeholder="이름이나 애칭" value="${esc(S.name)}"></label><div class="two"><button class="btn">넣기</button><button type="button" class="btn soft" data-a="name-skip">${S.name ? "이름 지우기" : "이름 없이 기도하기"}</button></div></form>`;
+const nameForm = (title) => `<form class="card namef" data-f="name"><h2>${title}</h2><p class="fine">이 기기에 저장돼요. 말씀 알림을 켜시면 알림의 기도문에도 넣도록 서버에 함께 둬요. 비워 두어도 괜찮아요.</p><label class="field"><input name="n" maxlength="12" autocomplete="off" aria-label="이름" placeholder="이름이나 애칭" value="${esc(S.name)}"></label><div class="two"><button class="btn">넣기</button><button type="button" class="btn soft" data-a="name-skip">${S.name ? "이름 지우기" : "이름 없이 기도하기"}</button></div></form>`;
 export const nameSheet = () => nameForm(S.name ? "기도문에 들어가는 이름" : "기도문에 이름을 넣을까요?");
 // "하나님이 함께하십니다, ○○님"
 export function bless(name) {

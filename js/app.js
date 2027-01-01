@@ -7,7 +7,7 @@ import { openCard } from "./card.js";
 import { openWorship } from "./worship.js";
 import { openStage, closeStage } from "./stage.js";
 import * as H from "./habit.js";
-import { cleanName, prayerICS } from "./daily.js";
+import { cleanName, prayerICS, readHash, SLOT } from "./daily.js";
 import { appUrl, inviteUrl } from "./plus.js";
 import * as M from "./member.js";
 import { THEMES, LEVELS, refOf } from "./growth.js";
@@ -21,6 +21,7 @@ import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, co
 const main = $("#main"), view = $("#view");
 const TABS = [["today", "오늘", "sun"], ["bible", "성경", "book"], ["hymns", "찬송", "note"], ["testimonies", "간증", "people"], ["ask", "묻기", "chat"], ["me", "나의 길", "path"]];
 const TAB_OF = { hymn: "hymns", testimony: "testimonies", plan: "me", table: "me", notes: "me", badges: "me", pray: "today", prov: "today", psalm: "today", quiz: "today" };
+let lastPath = null; // 바로 앞 화면의 주소. 기도 화면에 새로 들어왔는지 가린다
 let booting = false, here = { b: 0, c: 0, h: 0 }, seq = 0;
 
 // ── 테마 ──
@@ -39,9 +40,8 @@ async function route({ keep = false, reading = false } = {}) {
   if (!S.trial) { S.trial = { start: Date.now() }; save(); } // 처음 연 때, 또는 이 기능이 생긴 뒤 처음 연 때부터
   if (!D.books.length) return booting ? undefined : boot(); // 데이터가 오기 전에 탭을 눌러도 boot가 끝나며 그 화면을 연다
   const my = ++seq, y = main.scrollTop;
-  const [name = "today", ...a] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent).filter((x, i) => x || i);
-  const p = name || "today";
-  let out, h = { b: 0, c: 0, h: 0 }, target = 0;
+  const { p, a, amen } = readHash(location.hash);
+  let out, ok = true, h = { b: 0, c: 0, h: 0 }, target = 0;
   try {
     if (p === "ask" && V.TOPIC(a[0])) { if (!keep) await showCard(V.TOPIC(a[0]), my); return; }
     if (p === "bible" && !a[0]) out = V.bibleHome();
@@ -66,6 +66,7 @@ async function route({ keep = false, reading = false } = {}) {
     else out = await V.today();
   } catch (e) {
     console.warn("화면을 불러오지 못함:", e.message);
+    ok = false;
     out = `<div class="empty"><p>말씀을 불러오지 못했어요.</p><p>인터넷 연결을 확인하고 다시 눌러 주세요.</p><button class="btn" data-a="retry">다시 시도</button></div>`;
   }
   if (my !== seq) return;
@@ -81,6 +82,16 @@ async function route({ keep = false, reading = false } = {}) {
     main.scrollTop = 0;
     const el = target && $(`#v${target}`);
     if (el) { main.scrollTop = el.offsetTop - 90; if (target > 1) { el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1800); } }
+  }
+  const path = [p, ...a].join("/"), moved = lastPath !== null && lastPath !== path;
+  lastPath = path;
+  if (p === "pray" && SLOT(a[0]) && ok) {
+    if (moved || amen) N.playChime(); // 앱을 켜자마자가 아니라, 화면을 옮겨 들어왔거나 알림의 [아멘]을 눌렀을 때
+    if (amen) { // 새로고침해도 되풀이되지 않게 주소부터 정리한다. 이미 드린 기도면 단추가 없어 마친 모습만 보인다
+      history.replaceState(history.state, "", `#/pray/${a[0]}`);
+      const btn = $(`[data-a="amen"][data-k="${a[0]}"]`);
+      if (btn) H.amen(a[0], btn);
+    }
   }
 }
 // ── 말씀 카드 무대 ── 어디서 열었든 카드 바로 아래에 '오늘'을 깔아 두어, 뒤로가기 한 번이면 홈이다.
@@ -481,7 +492,7 @@ const A = {
   "auto-next": (d, el) => { S.set.next = !S.set.next; save(); el.setAttribute("aria-pressed", S.set.next); },
   cal: (d) => { H.moveMonth(+d.n); refresh(); }, "cal-day": (d) => { H.chooseDay(d.k); refresh(); },
   name: () => openSheet(H.nameSheet(), { label: "기도문에 들어가는 이름" }),
-  "name-skip": () => { S.name = ""; S.asked = true; save(); dismiss(); refresh(); },
+  "name-skip": () => { S.name = ""; S.asked = true; save(); N.sync().catch(() => {}); dismiss(); refresh(); },
   ics: () => { saveFile(new Blob([prayerICS(appUrl())], { type: "text/calendar;charset=utf-8" }), "prayer-times.ics"); toast("캘린더 파일을 만들었어요. 열면 기도 시간이 들어가요"); },
   "push-sheet": pushSheet,
   "push-later": () => { N.later(); refresh(); },
@@ -497,6 +508,7 @@ const A = {
   },
   "push-test": () => N.test().catch(() => toast("시험 알림을 보내지 못했어요")),
   "push-check": async () => { toast(await N.check() === "denied" ? "아직 알림이 막혀 있어요" : "이제 알림을 받을 수 있어요"); repaintPush(); },
+  "sound-toggle": (d, el) => { S.sound = !S.sound; save(); el.setAttribute("aria-checked", S.sound); N.playChime(); },
   "push-slot": (d, el) => { const on = S.push.enabled[d.k] = !S.push.enabled[d.k]; el.setAttribute("aria-checked", on); pushChanged(); },
   "invite-sheet": M.inviteSheet,
   invite: async () => {
@@ -593,7 +605,7 @@ document.addEventListener("submit", (e) => {
   if (e.target.dataset.f === "name") {
     e.preventDefault();
     S.name = cleanName(e.target.n.value); S.asked = true;
-    save(); document.activeElement?.blur(); dismiss(); refresh();
+    save(); N.sync().catch(() => {}); document.activeElement?.blur(); dismiss(); refresh();
     if (S.name) H.bless(S.name);
     return;
   }

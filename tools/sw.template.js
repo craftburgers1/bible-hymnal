@@ -6,11 +6,18 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data.json() || {}; } catch { /* 기본 문구를 쓴다 */ }
   const icon = new URL("icons/icon-192.png", self.registration.scope).href, slot = ["m", "d", "n"].includes(d.slot) ? d.slot : "day";
-  e.waitUntil(self.registration.showNotification(String(d.title || "성경곁에"), { body: String(d.body || "오늘의 말씀이 도착했어요."), icon, badge: icon, lang: "ko", tag: `bh-word-${slot}`, renotify: true, vibrate: [200, 100, 200], data: { url: d.url, slot } }));
+  const image = /^https:\/\/biblebyme\.com\/assets\/push-(morning|noon|evening)\.(jpg|png)$/.test(d.image) ? d.image : undefined;
+  const actions = (Array.isArray(d.actions) ? d.actions : []).filter((a) => ["amen", "close"].includes(a?.action) && typeof a.title === "string" && a.title.length <= 20).slice(0, 2).map(({ action, title }) => ({ action, title }));
+  // sound는 비표준 힌트다. 웹 Notification 표준에는 사용자 지정 소리가 없어 안드로이드 크롬은 시스템 알림음을 울린다.
+  // 앱 안 종소리는 js/push.js의 playChime이 담당한다
+  const sound = d.sound === "prayer_chime" ? d.sound : undefined;
+  e.waitUntil(self.registration.showNotification(String(d.title || "성경곁에"), { body: String(d.body || "오늘의 말씀이 도착했어요."), icon, badge: icon, lang: "ko", tag: `bh-word-${slot}`, renotify: true, vibrate: [200, 100, 200], ...(image && { image }), ...(actions.length && { actions }), ...(sound && { sound }), data: { url: d.url, slot } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const scope = self.registration.scope, to = new URL(e.notification.data?.url || "./#/today", scope).href, url = to.startsWith(scope) ? to : scope;
+  if (e.action === "close") return;
+  const { url: open, slot } = e.notification.data || {}, amen = e.action === "amen" && ["m", "d", "n"].includes(slot);
+  const scope = self.registration.scope, to = new URL(amen ? `./#/pray/${slot}?amen=1` : open || "./#/today", scope).href, url = to.startsWith(scope) ? to : scope;
   e.waitUntil((async () => {
     const w = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).find((c) => c.url.startsWith(scope));
     if (w) try { return await (await w.navigate(url) || w).focus(); } catch { /* 옮길 수 없는 창이면 새로 연다 */ }

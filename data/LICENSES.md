@@ -63,6 +63,8 @@ Noto Serif CJK KR Regular의 부분집합, SIL Open Font License 1.1 (`fonts/OFL
 
 말씀 카드 무대의 배경 그림(`icons/stage-*.webp`: 빛줄기, 창 앞에서 기도하는 사람, 올리브 가지)은 `tools/build_art.py`의 좌표로 직접 그렸습니다. 레벨에 따라 열리는 배경(`stage-night-*`: 감람산 밤하늘, `stage-glass-*`: 스테인드글라스)과 다섯 레벨 문양도 같습니다. 특정 성당이나 작품을 본뜨지 않았습니다.
 
+기도 알림의 종소리(`assets/prayer_chime.ogg`)와 배경 그림(`assets/push-*.jpg`)은 이 프로젝트에서 직접 합성·제작했습니다(외부 음원·이미지 0). 종소리는 `tools/build_chime.py`가 사인파로, 그림은 `tools/build_push_art.py`가 좌표로 만듭니다.
+
 금빛 문양 네 점(십자가, 비둘기, 별, 감람 가지), 배지, 열두 마음 아이콘은 이 프로젝트에서 코드로 직접 그렸습니다. 기존 성화나 명화를 쓰지 않았습니다.
 
 마음 묻기의 답변, 묵상, 기도(`tools/topics.json`), 낱말 풀이(`tools/glossary.json`), 아이콘과 화면은 이 프로젝트에서 새로 만들었습니다. 답변과 낱말 풀이는 AI의 도움으로 작성했으며, 목회자나 신학 전공자의 감수를 아직 받지 않았습니다.

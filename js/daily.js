@@ -22,6 +22,13 @@ export function hms(ms) {
 }
 export const prayerOf = (data, k, d = new Date()) => at(data[k], dayNo(d));
 
+// 주소를 화면 이름과 나머지로 나눈다. #/pray/m?amen=1 은 알림의 [아멘]으로 들어온 것이다
+export function readHash(hash) {
+  const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
+  const [name = "today", ...a] = path.split("/").map(decodeURIComponent).filter((x, i) => x || i), p = name || "today";
+  return { p, a, amen: p === "pray" && !!SLOT(a[0]) && new URLSearchParams(query).get("amen") === "1" };
+}
+
 // 기도문의 {를} {의} {에게} 자리. 이름이 없으면 '저'로 자연스럽게 읽힌다.
 const ME = { 를: "저를", 의: "제", 에게: "저에게", 가: "제가", 와: "저와", 도: "저도", 에게도: "저에게도" };
 export function fillName(text, name = "") {

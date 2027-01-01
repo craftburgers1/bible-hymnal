@@ -137,7 +137,7 @@ export const sendDailyWordPush = onSchedule({ schedule: "*/30 * * * *", timeZone
   const send = async ({ doc, k }) => {
     const { endpoint, keys } = doc.data();
     try {
-      await sendNotification({ endpoint, keys }, JSON.stringify(payloadOf(k, at)), { TTL: 3600, urgency: "high", timeout: 10000 });
+      await sendNotification({ endpoint, keys }, JSON.stringify(payloadOf(k, at, doc.data().name || "")), { TTL: 3600, urgency: "high", timeout: 10000 });
       n.sent++;
       await doc.ref.update({ [`lastSent.${k}`]: at.today }); // 그사이 지운 구독을 되살리지 않도록 set이 아니라 update
     } catch (e) {

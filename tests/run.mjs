@@ -210,6 +210,7 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   assert.equal(F.refOf("애3:22-23"), "예레미야애가 3:22-23"); assert.equal(F.payloadOf("d", at).title, "점심 말씀 · 잠시 멈추고 숨을 골라요"); assert.equal(rd("functions/devotional.json"), rd("data/devotional.json"));
   // 비공개키는 이름만, 공개키는 양쪽이 같게, 구독은 아무도 직접 못 읽게
   assert.ok(idx.includes('defineSecret("VAPID_PRIVATE_KEY")') && !/VAPID_PRIVATE_KEY\s*[:=]\s*["'`]/.test(idx) && idx.includes(`"${N.VAPID_PUBLIC_KEY}"`)); assert.equal(Buffer.from(N.VAPID_PUBLIC_KEY, "base64url").length, 65);
+  assert.ok(idx.includes('{ TTL: 3600, urgency: "high", timeout: 10000 }')); assert.match(rd("sw.js"), /renotify: true, vibrate: \[200, 100, 200\]/); assert.ok(!rd("sw.js").includes("requireInteraction"));
   for (const t of ["js/push.js", "functions/index.js", "functions/push.js"]) assert.ok(!(rd(t).match(/["'`][A-Za-z0-9_-]{43}["'`]/)), t); // 비공개키 길이의 문자열이 없다
   assert.ok(!/console\.\w+\([^)]*(endpoint|keys|token)/i.test(idx)); assert.match(rd("firestore.rules"), /match \/pushSubs\/\{id\} \{ allow read, write: if false; \}/);
 }

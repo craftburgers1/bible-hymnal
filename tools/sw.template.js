@@ -6,7 +6,7 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data.json() || {}; } catch { /* 기본 문구를 쓴다 */ }
   const icon = new URL("icons/icon-192.png", self.registration.scope).href, slot = ["m", "d", "n"].includes(d.slot) ? d.slot : "day";
-  e.waitUntil(self.registration.showNotification(String(d.title || "성경곁에"), { body: String(d.body || "오늘의 말씀이 도착했어요."), icon, badge: icon, lang: "ko", tag: `bh-word-${slot}`, data: { url: d.url, slot } }));
+  e.waitUntil(self.registration.showNotification(String(d.title || "성경곁에"), { body: String(d.body || "오늘의 말씀이 도착했어요."), icon, badge: icon, lang: "ko", tag: `bh-word-${slot}`, renotify: true, vibrate: [200, 100, 200], data: { url: d.url, slot } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

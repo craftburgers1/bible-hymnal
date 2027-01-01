@@ -205,29 +205,6 @@ function searchSheet(q0 = "") {
   if (q0) $("#full", box)?.click();
 }
 
-// ── 글자 설정 ──
-function typeSheet() {
-  const s = S.set, hy = !!here.h;
-  const rng = (k, l, a, b, st) => `<label class="rng"><span>${l}</span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${s[k]}"></label>`;
-  const el = openSheet(`<h2>글자 설정</h2><p class="scr preview">여호와는 나의 목자시니<br>내가 부족함이 없으리로다</p>
-  ${hy ? rng("hfs", "가사 크기", 16, 40, 1) + rng("hlh", "줄 간격", 1.4, 2.6, 0.1) : rng("fs", "본문 크기", 15, 36, 1) + rng("lh", "줄 간격", 1.5, 2.6, 0.05)}
-  ${hy ? `<div class="row"><span class="grow">정렬</span><div class="seg">${[["left", "왼쪽"], ["center", "가운데"]].map(([k, l]) => `<button data-al="${k}" aria-pressed="${s.align === k}">${l}</button>`).join("")}</div></div>` : ""}
-  <div class="row"><span class="grow">글꼴</span><div class="seg"><button data-sf="1" aria-pressed="${s.serif}">명조</button><button data-sf="" aria-pressed="${!s.serif}">고딕</button></div></div>
-  ${hy ? "" : `<div class="row"><span class="grow">낱말 풀이 밑줄</span><div class="seg"><button data-gl="1" aria-pressed="${s.gloss}">보기</button><button data-gl="" aria-pressed="${!s.gloss}">숨기기</button></div></div>`}`, { label: "글자 설정" });
-  const pv = $(".preview", el), paint = () => { pv.style.fontSize = `${hy ? s.hfs : s.fs}px`; pv.style.lineHeight = hy ? s.hlh : s.lh; pv.classList.toggle("sans", !s.serif); if (hy) pv.style.textAlign = s.align; };
-  paint();
-  el.oninput = (e) => { if (e.target.dataset.k) { s[e.target.dataset.k] = +e.target.value; paint(); const a = $(hy ? ".lyrics" : ".scripture", view); if (a) { a.style.setProperty("--fs", `${hy ? s.hfs : s.fs}px`); a.style.setProperty("--lh", hy ? s.hlh : s.lh); } } };
-  el.onchange = () => save();
-  el.addEventListener("click", (e) => {
-    const b = e.target.closest(".seg button");
-    if (!b) return;
-    const d = b.dataset;
-    if ("al" in d) s.align = d.al; if ("sf" in d) s.serif = !!d.sf; if ("gl" in d) s.gloss = !!d.gl;
-    $$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", x === b));
-    save(); paint(); refresh();
-  });
-}
-
 // ── 듣기 ── 성경은 절마다 금빛으로 짚어 가며 읽고, 탭 막대 위에 작은 재생 막대를 띄운다.
 T.hook("bible", {
   items: verses,
@@ -235,7 +212,7 @@ T.hook("bible", {
     let bar = $("#player");
     if (!bar) {
       bar = Object.assign(document.createElement("section"), { id: "player", ariaLabel: "읽어주기" });
-      bar.innerHTML = `<p><b></b><small></small></p><button class="lbtn rate" data-a="rate"></button>${T.listenBtn("bible", "")}`;
+      bar.innerHTML = `<p><b></b><small></small></p><button class="lbtn rate" data-a="rate"></button><button class="lbtn" data-a="settings" aria-label="목소리와 설정">${icon("gear")}</button>${T.listenBtn("bible", "")}`;
       document.body.append(bar); document.body.classList.add("reading");
       T.paint();
     }
@@ -264,19 +241,26 @@ function nextChapter() {
   return !S.set.next ? null : c < D.books[b - 1].v.length ? [b, c + 1] : b < 66 ? [b + 1, 1] : null;
 }
 function verses() { return $$(".scripture .v", view).map((e) => ({ v: +e.dataset.v, no: $("sup", e).textContent, text: $(".t", e).textContent })); }
-function voiceSheet() {
-  const s = S.set, seg = (k, list, wide = "") => `<div class="seg ${wide}" role="group">${list.map(([v, l]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${l}</button>`).join("")}</div>`;
-  const el = openSheet(`<h2>읽어주기</h2><p class="scr preview">여호와는 나의 목자시니 <br>내가 부족함이 없으리로다</p>${T.listenBtn("preview", ".sheet .preview", "들어 보기")}
-  ${seg("engine", [["pulip", "자연스러운 음성<small>풀잎TTS</small>"], ["device", "휴대폰 기본 음성<small>내려받기 없음</small>"]], "wide two-line")}<div id="vo"></div>
-  <div class="row"><span class="grow">속도</span>${seg("rate", T.RATES.map((r) => [r, T.rateText(r)]))}</div>
-  <div class="row"><span class="grow">다음 장 이어 듣기</span>${seg("next", [[true, "켜기"], [false, "끄기"]])}</div>
-  <p class="fine" id="vn"></p>`, { label: "읽어주기", onClose: () => { T.stop(); if (location.hash === "#/me") refresh(); } });
-  const vo = $("#vo", el), vn = $("#vn", el);
-  const draw = async () => {
-    if (s.engine === "pulip") {
-      vo.innerHTML = `<div class="row"><span class="grow">목소리</span>${seg("tone", P.TONES.map((n, i) => [i, n]))}</div><div class="row" id="vfile"></div>`;
+// ── 설정 ── 목소리·글자·화면을 한곳에서. 읽는 중에 열면 바꾼 것이 바로 들리고, 닫아도 계속 읽는다.
+function settingsSheet() {
+  const s = S.set, hy = !!here.h, live = T.playing();
+  const seg = (k, list, wide = "") => `<div class="seg ${wide}" role="group">${list.map(([v, l]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${l}</button>`).join("")}</div>`;
+  const row = (l, x) => `<div class="row"><span class="grow">${l}</span>${x}</div>`, rng = (k, l, a, b, st) => `<label class="rng"><span>${l}</span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${s[k]}"></label>`;
+  const el = openSheet(`<h2>설정</h2><h3>읽어주는 목소리</h3><div id="vo"></div>
+  ${live ? '<p class="fine">고르면 지금 읽는 소리가 바로 바뀌어요.</p>' : T.listenBtn("preview", ".sheet .preview", "들어 보기")}
+  ${row("속도", seg("rate", T.RATES.map((r) => [r, T.rateText(r)])))}${row("다음 장 이어 듣기", seg("next", [[true, "켜기"], [false, "끄기"]]))}<div class="row" id="vfile" hidden></div>
+  ${seg("engine", [["pulip", "자연스러운 음성<small>풀잎TTS</small>"], ["device", "휴대폰 기본 음성<small>내려받기 없음</small>"]], "wide two-line")}<p class="fine" id="vn"></p>
+  <h3>글자</h3><p class="scr preview">여호와는 나의 목자시니 <br>내가 부족함이 없으리로다</p>
+  ${hy ? rng("hfs", "가사 크기", 16, 40, 1) + rng("hlh", "줄 간격", 1.4, 2.6, 0.1) + row("정렬", seg("align", [["left", "왼쪽"], ["center", "가운데"]])) : rng("fs", "본문 크기", 15, 36, 1) + rng("lh", "줄 간격", 1.5, 2.6, 0.05)}
+  ${row("글꼴", seg("serif", [[true, "명조"], [false, "고딕"]]))}${hy ? "" : row("낱말 풀이 밑줄", seg("gloss", [[true, "보기"], [false, "숨기기"]]))}
+  <h3>화면</h3>${seg("theme", [["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]], "wide")}`, { label: "설정", onClose: () => { if (T.playing("preview")) T.stop(); if (location.hash === "#/me") refresh(); } });
+  const vo = $("#vo", el), vn = $("#vn", el), box = $("#vfile", el), pv = $(".preview", el);
+  const voices = async () => {
+    const own = s.engine === "pulip";
+    box.hidden = !own;
+    if (own) {
+      vo.innerHTML = seg("tone", P.TONES.map((n, i) => [i, n]), "wide");
       vn.textContent = P.supported() ? "컴퓨터가 만든 가상의 목소리예요. 이 기기 안에서 소리를 만들고, 읽는 글은 밖으로 나가지 않아요." : "이 기기에서는 자연스러운 음성을 쓸 수 없어요. 휴대폰 기본 음성을 골라 주세요.";
-      $("#vfile", el).addEventListener("paint", file);
       return file();
     }
     vo.innerHTML = ""; vn.textContent = "휴대폰에 들어 있는 한국어 음성으로 읽어요. 무음 모드라면 소리가 나지 않을 수 있어요.";
@@ -286,8 +270,7 @@ function voiceSheet() {
     else if (l.length > 1) vo.innerHTML = `<label class="row"><span class="grow">목소리</span><select id="vs">${l.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voice ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>`;
   };
   const file = async () => {
-    const box = $("#vfile", el), n = T.loadingPart(), pc = Math.floor(n * 100);
-    if (!box) return;
+    const n = T.loadingPart(), pc = Math.floor(n * 100);
     if (n >= 0) {
       if (!$("progress", box)) box.innerHTML = `<span class="grow"><strong></strong><progress max="100" aria-label="음성 내려받기"></progress></span><button class="lbtn" data-a="voice-cancel">취소</button>`;
       $("strong", box).textContent = n < 1 ? `내려받는 중 ${pc}%` : "여는 중"; $("progress", box).value = pc;
@@ -297,15 +280,23 @@ function voiceSheet() {
     if (T.loadingPart() >= 0 || !box.isConnected) return;
     box.innerHTML = size ? `<span class="grow"><strong>음성 파일</strong><small>${T.MB} 저장됨 · 인터넷 없이도 들려요</small></span><button class="lbtn" data-a="voice-del">음성 파일 삭제</button>` : `<span class="grow"><strong>음성 파일</strong><small>처음 한 번만 ${T.MB}</small></span><button class="lbtn" data-a="voice-get" ${P.supported() ? "" : "disabled"}>음성 내려받기</button>`;
   };
-  draw();
+  const type = () => {
+    const [f, l] = hy ? [s.hfs, s.hlh] : [s.fs, s.lh], a = $(hy ? ".lyrics" : ".scripture", view);
+    Object.assign(pv.style, { fontSize: `${f}px`, lineHeight: l, textAlign: hy ? s.align : "" }); pv.classList.toggle("sans", !s.serif);
+    a?.style.setProperty("--fs", `${f}px`); a?.style.setProperty("--lh", l);
+  };
+  box.addEventListener("paint", file);
+  voices(); type();
+  el.addEventListener("input", (e) => { if (e.target.type === "range") { s[e.target.dataset.k] = +e.target.value; type(); } });
+  el.addEventListener("change", (e) => { if (e.target.id === "vs") T.setVoice(e.target.value); else save(); });
   el.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-k]");
+    const b = e.target.closest("button[data-k]");
     if (!b) return;
     const { k, v } = b.dataset;
-    if (k === "rate") T.setRate(+v); else if (k === "tone") T.setTone(+v); else if (k === "engine") { T.setEngine(v); draw(); } else { s.next = v === "true"; save(); }
+    if (k === "rate") T.setRate(+v); else if (k === "tone") T.setTone(+v); else if (k === "engine") { T.setEngine(v); voices(); }
+    else { s[k] = typeof s[k] === "boolean" ? v === "true" : v; save(); if (k === "theme") applyTheme(); else { type(); refresh(); } }
     $$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", x === b));
   });
-  el.addEventListener("change", (e) => { if (e.target.id === "vs") T.setVoice(e.target.value); });
 }
 const repaintFile = () => $("#vfile")?.dispatchEvent(new Event("paint"));
 
@@ -330,9 +321,8 @@ function markRead(k, on = true) { if (on) { S.read[k] = dayKey(); markDay(); } e
 
 // ── 누르기 ──
 const A = {
-  close: dismiss, search: (d) => searchSheet(d.q || ""), type: typeSheet, picker: (d) => (d.b ? picker(+d.b, "c") : picker()), retry: () => route(),
+  close: dismiss, search: (d) => searchSheet(d.q || ""), settings: settingsSheet, picker: (d) => (d.b ? picker(+d.b, "c") : picker()), retry: () => route(),
   theme: () => { S.set.theme = isDark() ? "light" : "dark"; save(); applyTheme(); },
-  "set-theme": (d) => { S.set.theme = d.t; save(); applyTheme(); refresh(); },
   seen: () => { S.seen = true; save(); route(); },
   worship: () => { T.stop(); const l = S.last || { b: 43, c: 1 }; openWorship(here.h ? { b: l.b, c: l.c, h: here.h } : { b: here.b || l.b, c: here.c || l.c, h: null }).catch(() => toast("본문을 불러오지 못했어요")); },
   card: (d) => openCard(d.r, { wall: !!d.wall, dark: isDark() }).catch(() => toast("본문을 불러오지 못했어요")),
@@ -351,7 +341,7 @@ const A = {
   amen: (d, el) => H.amen(d.k, el),
   wise: (d) => { H.wiseDone(d.kind, d.c); refresh(); },
   pick: (d, el) => H.pickOption(+d.i, el), qnext: () => route(),
-  listen: (d, el) => T.listen(el), unlisten: T.stop, rate: T.nextRate, voice: voiceSheet,
+  listen: (d, el) => T.listen(el), unlisten: T.stop, rate: T.nextRate,
   "say-verse": (d) => { const l = verses(), i = l.findIndex((x) => x.v === +d.v); if (i < 0) return; T.play("bible", T.packItems(d.one ? [l[i]] : l.slice(i)), !!d.one); dismiss(); },
   "voice-get": () => T.fetchVoice().then(repaintFile, (e) => { repaintFile(); if (e.message !== "cancel") toast("음성을 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요"); }),
   "voice-cancel": T.cancelLoad, "voice-retry": () => T.answer(false), "voice-plain": () => T.answer(true), "voice-no": T.closeAsk,

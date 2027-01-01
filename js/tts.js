@@ -9,25 +9,34 @@ export const rateText = (r = S.set.rate) => `${Number.isInteger(r) ? r.toFixed(1
 export const NO_VOICE = "이 기기 브라우저에서는 음성 읽기를 지원하지 않아요";
 const synth = globalThis.speechSynthesis;
 
-// 글을 짧게 나눠 차례로 읽는다. 문장 끝에서 끊고, 너무 길면 쉼표나 이어 주는 말끝 뒤, 그것도 없으면 낱말 사이에서 나눈다.
-export function splitText(text, max = 62) {
-  const out = [];
-  let cur = [];
-  const len = (l) => l.join(" ").length, flush = () => { if (cur.length) out.push(cur.join(" ")); cur = []; };
-  for (const w of text.trim().split(/\s+/).filter(Boolean)) {
-    if (cur.length && len(cur) + 1 + w.length > max) {
-      const ok = (re) => cur.findLastIndex((x, i) => re.test(x) && len(cur.slice(0, i + 1)) >= max * 0.35);
-      let at = ok(/[,;:)」\]]$/);
-      if (at < 0) at = ok(/(고|며|니|면|매|되|라|나|(?<!에)서|여|도다|니라)$/);
-      const rest = at < 0 ? [] : cur.splice(at + 1);
-      flush(); cur = rest;
-    }
-    cur.push(w);
-    if (/[.?!…]["'”’)]*$/.test(w)) flush();
+// 글을 숨 쉬는 마디로 나눠 차례로 읽는다. 음성 모델은 띄어쓰기를 쉬지 않고 이어 읽으므로 마디 사이에 쉼을 넣어야 알아듣기 쉽다.
+// 문장 끝, 쉼표 뒤, 이어 주는 말끝(-고, -며, -니…) 뒤에서 끊고, 그래도 길면 가운데에 가까운 조사 뒤에서 나눈다. 글자는 바꾸지 않는다.
+const END = /[.?!…]["'”’)」\]]*$/, COMMA = /[,;:]["'”’)」\]]*$/;
+const LINK = /(고|며|(?<!어머|할머)니|면|매|되|사|(?<!나)라|(?<!하)나|(?<!에|께|로)서|여|[도로이어]다|[이니리]요|가라사대)$/;
+const QUOTE = /^칭?하(시|매|니|고|여|더|였|는|신|라|거|리|되|며)/; // "있으라 하시매", "밤이라 칭하시니라"는 한마디로 붙여 읽는다
+// 긴 마디를 나누기 좋은 자리일수록 작은 값. 꾸미는 말(-의, -는)이나 목적어 뒤는 피한다.
+const SEAM = [[/(것|자|들|님|희)[은는]$|^이는$/, 0], [/(께서|에서|에게|으로|까지|부터|대로|에|도)$/, 1], [/[와과로]$/, 3], [/(의|는|은|한|할|된|될|신|던|온|그|저|이|각|모든|큰|곧)$/, 20], [/[을를]$/, 12], [/가$/, 5]];
+const len = (l) => l.join(" ").length;
+function halve(ws, max) {
+  if (len(ws) <= max) return [ws.join(" ")];
+  let at = 0, best = Infinity;
+  for (let i = 1; i < ws.length; i++) {
+    const l = len(ws.slice(0, i)), r = len(ws.slice(i)), w = ws[i - 1];
+    const cost = Math.abs(l - r) / 2 + (LINK.test(w) ? 0 : SEAM.find(([re]) => re.test(w))?.[1] ?? 7) + (Math.min(l, r) < 8 ? 30 : 0) + (QUOTE.test(ws[i]) ? 12 : 0);
+    if (cost < best) { best = cost; at = i; }
   }
-  flush();
-  const [a, b] = out.slice(-2); // 마지막에 "되니라"처럼 짧게 남은 토막은 앞에 붙인다
-  if (b?.length < 8 && !/[.?!…]["'”’)]*$/.test(a)) out.splice(-2, 2, `${a} ${b}`);
+  return at ? [...halve(ws.slice(0, at), max), ...halve(ws.slice(at), max)] : [ws.join(" ")];
+}
+export function splitText(text, max = 30) {
+  const ws = text.trim().split(/\s+/).filter(Boolean), out = [];
+  let cur = [];
+  ws.forEach((w, i) => {
+    cur.push(w);
+    const n = len(cur), last = i === ws.length - 1;
+    if (!last && !END.test(w) && !(COMMA.test(w) && n >= 7) && !(LINK.test(w) && n >= 8 && !QUOTE.test(ws[i + 1]))) return; // "떡과, 물과," 같은 짧은 나열은 붙여 둔다
+    if (last && n < 7 && out.length && !END.test(out.at(-1))) cur.unshift(...out.pop().split(" ")); // 마지막에 짧게 남은 말은 앞에 붙인다
+    out.push(...halve(cur, max)); cur = [];
+  });
   return out;
 }
 // 숫자를 한자어로: 119 → 백십구. "3장"을 "세 장", "119편"을 "1열아홉 편"으로 읽는 일을 막는다.
@@ -82,7 +91,7 @@ async function speak() {
     return speak();
   }
   if (!s.p) HOOKS[s.id]?.onItem?.(it);
-  const next = () => { if (my !== turn) return; src = null; s.rest = 0.18; if (++s.p >= it.parts.length) { s.i++; s.p = 0; s.rest = 0.55; } speak(); };
+  const next = () => { if (my !== turn) return; src = null; s.rest = 0.38; if (++s.p >= it.parts.length) { s.i++; s.p = 0; s.rest = 0.95; } speak(); };
   if (s.neural) return voiceOf(s, it, my, next);
   const u = utter = new SpeechSynthesisUtterance(it.parts[s.p]); // 변수에 잡아 두지 않으면 도중에 사라져 끝난 줄을 모른다
   u.voice = voice(); u.lang = "ko-KR"; u.rate = S.set.rate;
@@ -117,14 +126,14 @@ async function voiceOf(s, it, my, next) {
   buf.copyToChannel(pcm, 0);
   src = ctx.createBufferSource();
   src.buffer = buf; src.connect(ctx.destination); src.onended = next;
-  src.start(ctx.currentTime + (s.rest || 0.02)); // 절 사이 0.55초(다음 장 첫 절도), 절 안 토막 사이 0.18초. 막 누른 첫 소리만 바로
+  src.start(ctx.currentTime + (s.rest || 0.02)); // 절 사이 0.95초(다음 장 첫 절도), 절 안 마디 사이 0.38초. 막 누른 첫 소리만 바로
   s.rest = 0;
 }
-// 읽는 동안 다음 두 토막을 미리 만든다. 장의 끝이면 다음 장 첫 절까지.
+// 읽는 동안 다음 세 마디를 미리 만든다. 장의 끝이면 다음 장 첫 절까지.
 function ahead(s) {
   const say = (t) => P.make(t, S.set.tone, S.set.rate);
   let { i, p } = s;
-  for (let n = 0; n < 2; n++) {
+  for (let n = 0; n < 3; n++) {
     if (++p >= s.items[i].parts.length) { i++; p = 0; }
     if (!s.items[i]) {
       if (!s.far && !s.once) { s.far = true; HOOKS[s.id]?.ahead?.()?.then((t) => { if (t && now === s && s.far) say(splitText(spoken(t))[0]); }).catch(() => {}); }
@@ -172,12 +181,16 @@ function resume() {
   if (now.neural) unlock();
   if (!src) speak();
 }
-export const playing = (id) => now?.id === id;
+export const playing = (id) => (id ? now?.id === id : !!now);
 export function setRate(r) { S.set.rate = r; save(); change(); paint(); }
 export const nextRate = () => setRate(RATES[(RATES.indexOf(S.set.rate) + 1) % RATES.length]);
 export function setVoice(uri) { S.set.voice = uri; save(); change(); }
 export function setTone(n) { S.set.tone = n; save(); change(); }
-export function setEngine(e) { stop(); S.set.engine = e; plain = false; save(); }
+export function setEngine(e) { // 읽는 중이었으면 읽던 절부터 새 엔진으로 잇는다
+  const s = now;
+  stop(); S.set.engine = e; plain = false; save();
+  if (s?.state === "play") play(s.id, s.items.slice(s.i), s.once);
+}
 function change() { if (now?.state === "play") again(); else if (now) halt(); } // 읽던 토막부터 새 속도·목소리로
 
 // ── 음성 파일 ── 내려받는 동안 진행률을, 못 받으면 기본 음성으로 읽을지 묻는 쪽지를 띄운다. 설정 창이 열려 있으면 그 안에 보인다.

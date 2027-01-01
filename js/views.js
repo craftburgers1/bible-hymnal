@@ -1,6 +1,7 @@
 import { S, dayKey, addDays, streak } from "./store.js";
 import { dayNo } from "./daily.js";
 import { listenBtn, rateText } from "./tts.js";
+import { TONES } from "./pulip.js";
 import { loopCard, moodGrid, calendar, badgeRow } from "./habit.js";
 import { D, chapter, chName, refName, refHash, refText, readRef, findHymns, hymnsFor } from "./data.js";
 import { PLANS, STAGES, getPlan, nextDay } from "./plans.js";
@@ -11,7 +12,7 @@ export const TOPIC = (id) => D.topics.find((t) => t.id === id);
 export const HYMN = (id) => D.hymns.find((h) => h.id === id);
 export const todayRef = () => D.curated.daily[dayNo() % D.curated.daily.length];
 
-export const head = (title, right = "", left = "") => `<header class="bar"><div class="bar-l">${left}<h1>${title}</h1></div><div class="bar-r">${right}</div></header>`;
+export const head = (title, right = "", left = "") => `<header class="bar"><div class="bar-l">${left}<h1>${title}</h1></div><div class="bar-r">${right}<button class="ic" data-a="settings" aria-label="설정">${icon("gear")}</button></div></header>`;
 const searchBtn = `<button class="ic" data-a="search" aria-label="성경·찬송 찾기">${icon("search")}</button>`;
 export const backBtn = (h) => `<a class="ic" href="${h}" aria-label="돌아가기">${icon("left")}</a>`;
 
@@ -100,7 +101,7 @@ export async function bible(b, c) {
     const no = into[v] ? `${v}-${Math.max(...into[v])}` : v;
     return `<p class="v${S.hl[id] ? ` hl-${S.hl[id]}` : ""}" id="v${v}" data-v="${v}" role="button" tabindex="0"><sup>${no}</sup><span class="t">${gloss(t, seen)}</span>${S.bm[id] ? `<i class="flag" aria-label="책갈피">${icon("mark")}</i>` : ""}${S.memo[id] ? `<i class="flag" aria-label="메모 있음">${icon("pen")}</i>` : ""}</p>`;
   }).join("");
-  return head(`<button class="pick" data-a="picker" aria-label="${chName(b, c)}, 다른 곳 고르기">${chName(b, c)} ${icon("down")}</button>`, `${searchBtn}<button class="ic" data-a="type" aria-label="글자 설정">${icon("type")}</button><button class="ic" data-a="worship" aria-label="예배 모드">${icon("stage")}</button>`) + `
+  return head(`<button class="pick" data-a="picker" aria-label="${chName(b, c)}, 다른 곳 고르기">${chName(b, c)} ${icon("down")}</button>`, `${searchBtn}<button class="ic" data-a="worship" aria-label="예배 모드">${icon("stage")}</button>`) + `
   <a class="tune" href="#/hymn/${rec[0].h.id}">${icon("note")}<span>이 장과 통하는 찬송 · <b>${esc(rec[0].h.t)}</b></span>${icon("right")}</a>
   <div class="lrow">${listenBtn("bible", "", "이 장 듣기")}<button class="lbtn lt" data-a="auto-next" aria-pressed="${S.set.next}">${icon("check")}다음 장 이어 듣기</button></div>
   <article class="scripture ${S.set.serif ? "serif" : ""}" style="--fs:${S.set.fs}px;--lh:${S.set.lh}">${vs}</article>
@@ -132,7 +133,7 @@ export function hymn(id) {
   const h = HYMN(id);
   if (!h) return head("찬송", "", backBtn("#/hymns")) + '<div class="empty"><p>이 찬송은 찾을 수 없어요.</p></div>';
   const sorted = [...D.hymns].sort((a, b) => a.n - b.n), i = sorted.indexOf(h), pv = sorted[i - 1], nx = sorted[i + 1];
-  return head(`<small>새찬송가 ${h.n}장</small>`, `<button class="ic ${S.fav.includes(id) ? "on" : ""}" data-a="fav" data-id="${id}" aria-pressed="${S.fav.includes(id)}" aria-label="즐겨찾기">${icon("heart")}</button><button class="ic" data-a="type" aria-label="글자 설정">${icon("type")}</button><button class="ic" data-a="worship" aria-label="예배 모드">${icon("stage")}</button>`, backBtn("#/hymns")) + `
+  return head(`<small>새찬송가 ${h.n}장</small>`, `<button class="ic ${S.fav.includes(id) ? "on" : ""}" data-a="fav" data-id="${id}" aria-pressed="${S.fav.includes(id)}" aria-label="즐겨찾기">${icon("heart")}</button><button class="ic" data-a="worship" aria-label="예배 모드">${icon("stage")}</button>`, backBtn("#/hymns")) + `
   <h2 class="htitle">${esc(h.t)}</h2>${h.m !== h.t ? `<p class="aka">오늘날 제목 · ${esc(h.m)}</p>` : ""}
   <article class="lyrics ${S.set.serif ? "serif" : ""}" style="--fs:${S.set.hfs}px;--lh:${S.set.hlh};text-align:${S.set.align}">${lyrics(h)}</article>
   <section><h2 class="sec">이 찬송의 말씀</h2><div class="card list">${h.r.map((r) => `<a class="row" href="${refHash(r)}"><span class="grow"><strong>${refName(r)}</strong><small class="clip">${esc(D.curated.text[r])}</small></span>${icon("right")}</a>`).join("")}</div></section>
@@ -163,9 +164,7 @@ export function me() {
     <button class="row" data-a="name"><span class="grow"><strong>기도문에 들어가는 이름</strong><small>${S.name ? `${esc(S.name)} · ` : ""}이 기기에만 저장돼요</small></span>${icon("pen")}</button>
     <button class="row" data-a="plus"><span class="grow"><strong>친구 초대와 플러스 안내</strong><small>지금은 모두 무료예요</small></span>${icon("gift")}</button></div>
   <h2 class="sec">설정</h2><div class="card list">
-    <div class="row"><span class="grow"><strong>화면 색</strong></span><div class="seg">${[["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]].map(([k, l]) => `<button data-a="set-theme" data-t="${k}" aria-pressed="${S.set.theme === k}">${l}</button>`).join("")}</div></div>
-    <button class="row" data-a="type"><span class="grow"><strong>글자 크기와 줄 간격</strong></span>${icon("right")}</button>
-    <button class="row" data-a="voice"><span class="grow"><strong>읽어주기</strong><small>${S.set.engine === "pulip" ? "자연스러운 음성" : "휴대폰 기본 음성"} · 속도 ${rateText()} · 다음 장 이어 듣기 ${S.set.next ? "켜짐" : "꺼짐"}</small></span>${icon("sound")}</button>
+    <button class="row" data-a="settings"><span class="grow"><strong>목소리 · 글자 · 화면 설정</strong><small>${S.set.engine === "pulip" ? `${TONES[S.set.tone]} 목소리` : "휴대폰 기본 음성"} · 속도 ${rateText()} · 글자 ${S.set.fs}</small></span>${icon("gear")}</button>
     <button class="row" data-a="offline"><span class="grow"><strong>성경 전체를 이 기기에 저장</strong><small id="off">인터넷 없이도 읽기 · 저장 공간 약 4.5MB (내려받기 약 1.3MB)</small></span>${icon("down")}</button>
     <button class="row" data-a="export"><span class="grow"><strong>내 기록 백업 파일 만들기</strong><small>기기를 바꾸거나 브라우저를 비우기 전에</small></span>${icon("share")}</button>
     <label class="row"><span class="grow"><strong>백업 파일 불러오기</strong><small>지금 기록을 백업 내용으로 바꿔요</small></span><input id="imp" class="vh" type="file" accept="application/json,.json">${icon("down")}</label></div>

@@ -117,7 +117,12 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, INVIT
 
 // 읽어주기: 나눈 토막을 이으면 원문 그대로이고, 어느 토막도 15초를 넘길 만큼 길지 않다
 const V = await import("../js/tts.js");
-D.books.forEach((b, i) => J(`search/${i + 1}.json`).flat().filter(Boolean).forEach((t) => { const p = V.splitText(t); assert.equal(p.join(" "), t.trim().split(/\s+/).join(" ")); assert.ok(p.every((x) => x.length <= 70), t); }));
+D.books.forEach((b, i) => J(`search/${i + 1}.json`).flat().filter(Boolean).forEach((t) => { const p = V.splitText(t); assert.equal(p.join(" "), t.trim().split(/\s+/).join(" ")); assert.ok(p.every((x) => x.length <= 36 && /[가-힣]/.test(x)), t); }));
+const verse = (b, c, v) => V.splitText(J(`search/${b}.json`)[c - 1][v - 1]);
+assert.deepEqual(verse(19, 23, 1), ["여호와는 나의 목자시니", "내가 부족함이 없으리로다"]);
+assert.deepEqual(verse(43, 3, 16), ["하나님이 세상을 이처럼 사랑하사", "독생자를 주셨으니", "이는 저를 믿는 자마다 멸망치 않고", "영생을 얻게 하려 하심이니라"]);
+assert.deepEqual(verse(1, 1, 5), ["빛을 낮이라 칭하시고", "어두움을 밤이라 칭하시니라", "저녁이 되며 아침이 되니", "이는 첫째 날이니라"]);
+assert.deepEqual(V.splitText("떡과, 물과, 기름을 주시고, 쉬게 하셨어요. 아멘."), ["떡과, 물과,", "기름을 주시고,", "쉬게 하셨어요.", "아멘."]);
 assert.deepEqual(V.splitText("감사합니다. 오늘도 함께해 주세요! 아멘"), ["감사합니다.", "오늘도 함께해 주세요!", "아멘"]); assert.deepEqual(V.splitText("  "), []);
 assert.equal(V.spoken("시편 119편 105절, 3장 10절, 70명, 5000명, 1,000"), "시편 백십구편 백오절, 삼장 십절, 70명, 오천명, 1,000");
 assert.equal(V.sayRef("빌립보서 4:6-7"), "빌립보서 4장 6절에서 7절");

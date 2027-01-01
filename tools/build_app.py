@@ -1,6 +1,6 @@
 """글꼴 부분집합, 아이콘, 서비스워커 생성.  사용: python3 tools/build_app.py <NotoSerifKR .otf/.ttc> [글꼴번호]
 필요: fonttools, brotli, playwright(아이콘 PNG)"""
-import hashlib, json, subprocess, sys
+import hashlib, json, re, subprocess, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -40,7 +40,21 @@ def sw():
     print("sw", v)
 
 
+def csp():
+    """로그인을 켰을 때만 확인에 필요한 주소를 index.html의 CSP에 연다. 꺼져 있으면 외부 연결을 하나도 허락하지 않는다."""
+    conf = (ROOT / "js/firebase-config.js").read_text(encoding="utf-8")
+    val = lambda k: (re.search(rf'{k}\s*[:=]\s*"([^"]*)"', conf) or ["", ""])[1]
+    on = re.search(r"AUTH_ENABLED\s*=\s*true", conf) and val("projectId")
+    add = f" connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://{val('FUNCTIONS_REGION')}-{val('projectId')}.cloudfunctions.net;" if on else ""
+    p = ROOT / "index.html"; html = p.read_text(encoding="utf-8")
+    new = re.sub(r"(script-src 'self' 'wasm-unsafe-eval';)(?: connect-src [^;]*;)?", lambda m: m[1] + add, html)
+    assert "script-src 'self' 'wasm-unsafe-eval';" in new
+    if new != html: p.write_text(new, encoding="utf-8")
+    print("로그인", "켜짐" if on else "꺼짐")
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         font(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "0"); icons()
+    csp()
     sw()

@@ -2,6 +2,8 @@
 import { $, esc, icon, calm, toast, copyText } from "./ui.js";
 import { drawAnswer, saveImage, shareImage } from "./card.js";
 import { listenBtn, follow, stop } from "./tts.js";
+import { level, stageTheme } from "./member.js";
+import { artUrl, THEMES } from "./growth.js";
 
 const EASE = "cubic-bezier(.22,1,.36,1)", OPEN_AT = 0.4;
 export const T = { gather: 800, rise: 900, melt: 800, word: 700 };
@@ -46,6 +48,9 @@ export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과
   <div class="s-ctl"><button class="s-link" id="sctl">바로 보기</button><p class="s-hint" aria-hidden="true">금빛을 손끝으로 문질러 보세요</p></div>
   <div class="s-foot"><button class="btn" id="ssave">${icon("card")}저장</button><button class="btn" id="sshare">${icon("share")}공유</button></div>`;
   const q = (s) => $(s, st), tilt = q(".s-tilt"), flip = q(".s-flip"), front = q(".s-front"), backEl = q(".s-back"), scr = q(".scr"), foil = q(".s-foil"), ctl = q("#sctl"), foot = q(".s-foot");
+  const art = stageTheme(); // 고른 배경. 기본 배경은 app.css에 있는 그대로 쓴다
+  if (art !== THEMES[0]) { st.style.backgroundImage = `url(${artUrl(art.olive)}),url(${artUrl(art.bg)})`; $(".s-pray", st).style.backgroundImage = `url(${artUrl(art.pray)})`; }
+  const paint = () => drawAnswer(text, ref, { art, lv: level() });
   document.body.append(st);
   for (const id of ["#main", "#tabs"]) $(id).inert = true;
   const meta = $('meta[name="theme-color"]'), tint = meta.content;
@@ -74,7 +79,7 @@ export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과
     foil.remove(); scr.textContent = text; st.className = "open";
     front.removeAttribute("aria-hidden"); foot.inert = false;
     ctl.textContent = more; ctl.hidden = false;
-    blob ||= drawAnswer(text, ref);
+    blob ||= paint();
     blob.catch(() => {});
     onOpen();
     front.focus({ preventScroll: true });
@@ -146,7 +151,7 @@ export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과
   on(front, "pointerdown", () => { opening = state === "veil"; }, { capture: true });
   on(front, "click", () => { if (!opening && !String(getSelection())) act(); });
   const name = `말씀카드_${ref.replace(/[: ]/g, "_")}.png`, words1 = `${text}\n${ref} (개역한글)`;
-  on(q("#ssave"), "click", async () => { try { await saveImage(await blob, name); } catch { blob = drawAnswer(text, ref); toast("이미지를 만들지 못했어요. 다시 눌러 주세요"); } });
+  on(q("#ssave"), "click", async () => { try { await saveImage(await blob, name); } catch { blob = paint(); toast("이미지를 만들지 못했어요. 다시 눌러 주세요"); } });
   on(q("#sshare"), "click", async () => {
     try { if (!(await shareImage(await blob, name, words1))) toast("공유를 지원하지 않는 브라우저라 이미지로 저장했어요"); } catch (e) {
       copyText(words1, e.name === "AbortError" ? "공유를 닫아 말씀을 복사해 두었어요" : "공유하지 못해 말씀을 복사해 두었어요");

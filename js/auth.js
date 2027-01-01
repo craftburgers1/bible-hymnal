@@ -1,0 +1,69 @@
+// 구글·카카오 로그인. 로그인 창을 열거나 로그인에서 돌아올 때만 불러온다. 외부 SDK 없이 Firebase의 공개 REST 주소만 쓴다.
+// 흐름: 로그인 화면으로 이동 → 돌아온 증표를 서버(functions의 snsAuth)가 확인 → 커스텀 토큰 → Firebase 로그인.
+import { FIREBASE, GOOGLE_CLIENT_ID, KAKAO_REST_KEY, FUNCTIONS_REGION } from "./firebase-config.js";
+import { appUrl, granted } from "./plus.js";
+import { CODE } from "./growth.js";
+
+const KEY = "bh-auth", GO = "bh-auth-go", FN = `https://${FUNCTIONS_REGION}-${FIREBASE.projectId}.cloudfunctions.net`;
+const ID = "https://identitytoolkit.googleapis.com/v1/accounts";
+const rand = () => [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, "0")).join("");
+const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+export const saved = () => !!read(KEY)?.r;
+export function logout() { localStorage.removeItem(KEY); idToken = null; granted.events = []; granted.invites = 0; }
+
+async function post(url, body, token) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || j.error || `HTTP ${r.status}`), { status: r.status });
+  return j;
+}
+
+export function start(provider) {
+  const s = rand(), n = rand(), back = { response_type: "code", redirect_uri: appUrl(), state: s };
+  localStorage.setItem(GO, JSON.stringify({ s, n, p: provider, at: Date.now() }));
+  location.assign(provider === "google"
+    ? `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ ...back, client_id: GOOGLE_CLIENT_ID, response_type: "id_token", scope: "openid email profile", nonce: n, prompt: "select_account" })}`
+    : `https://kauth.kakao.com/oauth/authorize?${new URLSearchParams({ ...back, client_id: KAKAO_REST_KEY })}`);
+}
+// 로그인 화면에서 돌아온 주소를 마무리한다. 우리가 시작한 로그인(state)이 아니면 받지 않는다.
+export async function finish(search, hash) {
+  const go = read(GO), q = new URLSearchParams(search), h = new URLSearchParams(hash.replace(/^#/, ""));
+  localStorage.removeItem(GO);
+  if (q.get("error") || h.get("error")) throw new Error("cancel");
+  if (!go || Date.now() - go.at > 6e5 || (q.get("state") || h.get("state")) !== go.s) throw new Error("state");
+  const { token } = await post(`${FN}/snsAuth`, go.p === "google" ? { provider: "google", idToken: h.get("id_token"), nonce: go.n } : { provider: "kakao", code: q.get("code"), redirectUri: appUrl() });
+  const a = await post(`${ID}:signInWithCustomToken?key=${FIREBASE.apiKey}`, { token, returnSecureToken: true });
+  localStorage.setItem(KEY, JSON.stringify({ r: a.refreshToken }));
+  idToken = { t: a.idToken, until: Date.now() + (a.expiresIn - 60) * 1000 };
+}
+
+let idToken = null;
+async function token() {
+  if (idToken?.until > Date.now()) return idToken.t;
+  const r = read(KEY)?.r;
+  if (!r) return null;
+  const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE.apiKey}`, { method: "POST", body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: r }) });
+  if (res.status === 400 || res.status === 403) { logout(); return null; } // 만료되었거나 지워진 계정
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const j = await res.json();
+  localStorage.setItem(KEY, JSON.stringify({ r: j.refresh_token }));
+  idToken = { t: j.id_token, until: Date.now() + (j.expires_in - 60) * 1000 };
+  return idToken.t;
+}
+// 서버가 확인한 계정만 돌려준다. 로그인 전이면 null
+export async function profile() {
+  const t = await token();
+  if (!t) return null;
+  const u = (await post(`${ID}:lookup?key=${FIREBASE.apiKey}`, { idToken: t })).users?.[0];
+  return u ? { name: u.displayName || "", email: u.email || "", via: u.localId.startsWith("kakao_") ? "카카오" : "Google" } : null;
+}
+// 초대를 확인받고, 서버에 쌓인 보너스를 받아 온다. 돌려주는 값은 서버가 정한 내 초대 코드
+export async function sync({ code, ref }) {
+  const t = await token();
+  if (!t) return null;
+  const r = await post(`${FN}/claimInvite`, { code, ref }, t);
+  granted.events = (Array.isArray(r.events) ? r.events : []).filter((e) => Number.isFinite(e.at) && Number.isFinite(e.days));
+  granted.invites = Number.isInteger(r.invites) ? r.invites : 0;
+  return CODE.test(r.code) ? r.code : code;
+}
+export async function deleteAccount() { await post(`${FN}/deleteAccount`, {}, await token()); logout(); }

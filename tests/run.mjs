@@ -65,7 +65,7 @@ assert.equal(bad.set.theme, "auto"); assert.equal(bad.set.fs, 19); assert.deepEq
 
 // ── 매일 돌아오는 자리 ──
 const Y = await import("../js/daily.js");
-const { PLUS, verifyInvite } = await import("../js/plus.js");
+const { PLUS, granted, inviteUrl } = await import("../js/plus.js");
 const dev = J("devotional.json"), wis = J("wisdom.json"), quiz = J("quiz.json");
 const bibleText = (r) => { const q = readRef(r), v = J(`bible/${q.b}/${q.c}.json`).v.slice(q.v - 1, q.to || q.v); assert.ok(v.length && v.every(Boolean), r); return v.join(" "); };
 const day = (i) => new Date(2027, 0, 1 + i), uniq = (a) => new Set(a).size === a.length;
@@ -109,8 +109,38 @@ assert.equal(Y.badgeState({ ...zero, read: Object.fromEntries(D.books.flatMap((b
 { const m = Y.monthCells({ ...zero, days: qd(5) }, 2027, 0); assert.equal(m.sum, 5); assert.equal(m.days.length, 31); assert.equal(m.lead, 5); assert.equal(Y.monthCells(zero, 2028, 1).days.length, 29); }
 // 캘린더 파일
 { const c = Y.prayerICS("https://example.com/", T8(9)); assert.equal(c.match(/BEGIN:VEVENT/g).length, 3); assert.equal(c.match(/RRULE:FREQ=DAILY/g).length, 3); assert.equal(c.match(/BEGIN:VALARM/g).length, 3); for (const h of ["06", "12", "21"]) assert.ok(c.includes(`DTSTART:20270131T${h}0000\r\n`)); assert.ok(c.split("\r\n").every((l) => Buffer.byteLength(l) <= 75) && !/[^\r]\n/.test(c)); }
-// 유료화는 꺼져 있고 초대를 꾸며 내지 않는다
-assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, INVITE_DAYS: 3 }); assert.equal(await verifyInvite(), null);
+// 유료화는 꺼져 있고, 서버가 주지 않은 보너스는 없다
+assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL_DAYS: 3, INVITE_DAYS: 3, INVITEE_BONUS_DAYS: 3, STREAK_BONUS: { 7: 1, 30: 3 } }); assert.deepEqual(granted, { events: [], invites: 0 });
+// ── 체험 기간·초대·자람 ──
+{
+  const G = await import("../js/growth.js"), FC = await import("../js/firebase-config.js"), D1 = 864e5, t0 = Date.UTC(2027, 0, 1), St = (o) => ({ ...sanitize(null), trial: { start: t0 }, ...o });
+  // 게이지: 3일에서 줄고, 끝나면 0. 보너스는 남은 날 뒤에 붙고, 끝난 뒤에 받으면 그때부터 다시 센다
+  assert.deepEqual([0, 1, 3, 9].map((d) => { const t = G.trialOf(St(), t0 + d * D1, []); return [t.left / D1, t.on]; }), [[3, true], [2, true], [0, false], [0, false]]);
+  assert.equal(G.trialOf(St(), t0 + 1.5 * D1, []).ratio, 0.5); assert.equal(G.trialOf(St(), t0 - D1, []).ratio, 1);
+  assert.equal(G.trialOf(St({ bonus: { 7: t0 + D1 } }), t0 + D1, []).left, 3 * D1); assert.equal(G.trialOf(St(), t0 + D1, [{ at: t0 + D1, days: 3 }]).left, 5 * D1); assert.equal(G.trialOf(St({ bonus: { 30: t0 + 10 * D1 } }), t0 + 10 * D1, []).left, 3 * D1);
+  assert.deepEqual([3 * D1, 2 * D1 + 5 * 36e5, 36e5 * 5 + 6e4 * 7, 6e4 * 9].map(G.leftText), ["3일 남음", "2일 5시간 남음", "5시간 7분 남음", "9분 남음"]); assert.ok(!/^0|NaN|-/.test(G.leftText(500)));
+  // 연속 보너스는 7일·30일에 한 번씩만
+  assert.deepEqual([6, 7, 8, 30].map((n) => G.dueBonus({}, n).map(Number)), [[], [7], [7], [7, 30]]); assert.deepEqual(G.dueBonus({ 7: t0 }, 9), []); assert.deepEqual(G.dueBonus({ 7: t0 }, 30).map(Number), [30]); assert.deepEqual(G.dueBonus({ 7: t0, 30: t0 }, 60), []);
+  // 레벨 경계와 배경 잠금
+  assert.deepEqual([0, 49, 50, 199, 200, 499, 500, 1199, 1200, 9999].map((p) => G.levelOf(p).name), ["씨앗", "씨앗", "새싹", "새싹", "꽃", "꽃", "열매", "열매", "큰나무", "큰나무"]);
+  assert.deepEqual([G.levelOf(125).ratio, G.levelOf(125).left, G.levelOf(1200).ratio], [0.5, 75, 1]);
+  assert.equal(G.pointsOf(St()), 0); assert.equal(G.pointsOf(St({ days: qd(2), pray: { "2027-01-01": "mdn" }, prov: { "2027-01-01": 1 }, heard: { "2027-01-01": 1 } })), 20 + 15 + 5 + 5); assert.equal(G.pointsOf(St(), 2), 60);
+  assert.deepEqual(G.THEMES.map((t) => [t.id, t.lv]), [["dawn", 0], ["night", 1], ["glass", 2]]);
+  assert.deepEqual([["glass", 1], ["glass", 2], ["night", 0], ["x", 4]].map(([id, l]) => G.themeOf(id, l).id), ["dawn", "glass", "dawn", "dawn"]);
+  for (const t of G.THEMES) for (const k of ["bg", "olive", "pray"]) assert.ok(readdirSync(new URL("../icons", import.meta.url)).includes(`stage-${t[k]}.webp`));
+  // 초대 코드와 링크
+  for (let i = 0; i < 500; i++) assert.match(G.newCode(), /^[A-HJKMNP-Z2-9]{6,8}$/);
+  globalThis.location = new URL("https://a.b/c/index.html?ref=X"); assert.equal(inviteUrl("ABC2345"), "https://a.b/c/?ref=ABC2345"); delete globalThis.location; assert.equal(G.refOf("?ref=abc2345", "ZZZ9999"), "ABC2345");
+  for (const [q, mine] of [["?ref=ABC2345", "ABC2345"], ["?ref=AB0123I", ""], ["?ref=<b>", ""], ["?ref=", ""], ["", ""], ["?ref=ABCDEFGHJ", ""]]) assert.ok(!G.refOf(q, mine), q);
+  // 저장본 정화
+  const s = sanitize({ set: { bg: "x" }, trial: { start: "1" }, bonus: { 7: t0, 8: t0, 30: Date.now() + 9e9 }, heard: { "2027-01-01": 1, x: 1 }, code: "ABC2345", ref: "ABC2345" });
+  assert.deepEqual([s.set.bg, s.trial, s.bonus, s.heard, s.code, s.ref], ["dawn", null, { 7: t0 }, { "2027-01-01": 1 }, "ABC2345", ""]);
+  assert.deepEqual(sanitize(null).trial, null); assert.equal(sanitize({ ref: "abc<" }).ref, "");
+  // 로그인은 꺼져 있고, 서버 초안의 보상 값은 앱과 같으며, 비밀값과 선캐시 규칙을 지킨다
+  const f = readFileSync(new URL("../functions/index.js", import.meta.url), "utf8"), html = readFileSync(new URL("../index.html", import.meta.url), "utf8"), sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+  assert.equal(FC.AUTH_ENABLED, false); assert.equal(FC.authReady(), false); assert.ok(!/connect-src|https:\/\/[^"]*google/.test(html)); assert.ok(!/functions\/|firestore/.test(sw));
+  assert.ok(f.includes(`INVITE_DAYS = ${PLUS.INVITE_DAYS}, INVITEE_BONUS_DAYS = ${PLUS.INVITEE_BONUS_DAYS}`) && f.includes(`CODE = ${G.CODE}`) && f.includes('defineSecret("KAKAO_CLIENT_SECRET")') && !/KAKAO_CLIENT_SECRET\s*[:=]\s*["'`]/.test(f));
+}
 // 새 기록도 모양이 맞는 것만
 { const s = sanitize({ pray: { "2027-01-01": "mn", "2027-01-02": "mm", "2027-01-03": "<b>" }, quiz: { "2027-01-01": 1, x: 1 }, prov: { "2027-01-01": 32, "2027-01-02": 2 }, psalm: { "2027-01-01": 150 }, recent: ["40.3", "<i>", 5], qz: { d: "2027-01-01", i: 9 }, name: " 가나다라마바사아자차카타파하 " });
   assert.deepEqual([s.pray, s.quiz, s.prov, s.psalm, s.recent, s.qz, s.name], [{ "2027-01-01": "mn" }, { "2027-01-01": 1 }, { "2027-01-02": 2 }, { "2027-01-01": 150 }, ["40.3"], null, "가나다라마바사아자차카타"]); }

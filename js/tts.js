@@ -71,6 +71,8 @@ synth?.getVoices();
 // ── 재생 ── 일시정지는 멈춘 토막을 기억했다가 다시 읽는다. 안드로이드의 pause()는 정지가 되어 버리기 때문이다.
 const HOOKS = {}; // 화면별로 더 할 일: { items, onItem, onEnd, onStop }
 export const hook = (id, h) => { HOOKS[id] = h; };
+let finish; // 한 화면이나 한 장을 끝까지 읽었을 때 부를 일
+export const onFinish = (f) => { finish = f; };
 let now = null, turn = 0, timer = 0, utter, lock;
 let ctx, src, plain = false; // plain: 풀잎TTS를 못 쓸 때 이번 방문 동안만 기기 음성으로
 const neural = () => S.set.engine === "pulip" && !plain;
@@ -96,6 +98,7 @@ async function speak() {
   if (s?.state !== "play") return;
   const it = s.items[s.i];
   if (!it) {
+    if (!s.once) finish?.(s.id);
     const more = s.once ? null : await HOOKS[s.id]?.onEnd?.();
     if (now !== s) return;
     if (!more?.length) return stop();

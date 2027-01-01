@@ -1,2 +1,5 @@
 __pycache__/
+node_modules/
+.firebaserc
+.env*
 .DS_Store

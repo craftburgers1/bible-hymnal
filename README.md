@@ -4,7 +4,7 @@
 
 **열기: https://craftburgers1.github.io/bible-hymnal/**
 
-광고, 로그인, 추적이 없습니다. 기록은 사용하는 기기에만 저장됩니다.
+광고와 추적이 없습니다. 로그인하지 않아도 모든 원문이 무료이고, 로그인은 선택입니다(지금은 준비 중). 기록은 기본으로 사용하는 기기에만 저장됩니다.
 
 ## 할 수 있는 일
 
@@ -18,6 +18,8 @@
 - **찬송**: 장 번호·제목·가사·초성 검색, 읽는 장과 통하는 찬송 추천
 - **묻기**: 27가지 마음에 금빛 베일을 긁어 여는 말씀 카드로 답하고, 뒷면의 묵상·찬송·7일 묵상으로 이어 가기
 - **걷기**: 7·21·31·40·90·365일 계획, 통독표, 연속 읽기
+- **자람**: 씨앗·새싹·꽃·열매·큰나무 다섯 레벨. 자라면 말씀 카드 배경(감람산 밤하늘, 스테인드글라스)이 열림
+- **함께 걷기**: 3일 체험 게이지, 초대 코드와 링크. 기간이 끝나도 잠기는 기능은 없음
 - **나누기**: 말씀 카드와 배경화면 이미지
 - **예배 모드**: 큰 글씨, 화면 켜짐 유지, 성경↔찬송 전환
 - 설치형 웹앱(PWA), 전체 저장 후 오프라인 읽기
@@ -33,7 +35,12 @@
 | `js/data.js` | 데이터 로딩, 성구 해석, 초성 검색, 말씀↔찬송 연결 |
 | `js/daily.js` | 날짜로 정해지는 기도·잠언·시편·퀴즈, 배지, 캘린더 파일 계산 |
 | `js/habit.js` | 기도, 퀴즈, 문양, 배지, 달력 화면 |
-| `js/plus.js` | 멤버십·초대 값과 `PAYWALL_ENABLED`(지금은 꺼짐) |
+| `js/plus.js` | 체험·초대·연속 보너스 일수와 `PAYWALL_ENABLED`(지금은 꺼짐) |
+| `js/growth.js` | 체험 기간, 점수와 레벨, 카드 배경, 초대 코드 계산 |
+| `js/member.js` | 체험 게이지, 초대 창, 레벨 카드, 로그인 창 화면 |
+| `js/firebase-config.js` | 로그인 스위치 `AUTH_ENABLED`(지금은 꺼짐)와 공개 설정값 자리 |
+| `js/auth.js` | 구글·카카오 로그인. 켜졌을 때만 불러옴 |
+| `functions/`, `firestore.rules` | 로그인·초대 확인 서버와 DB 규칙 초안. 아직 배포하지 않음 |
 | `js/tts.js` | 읽어주기의 공통 재생부. 글을 짧게 나눠 차례로 읽고, 풀잎TTS와 Web Speech API를 함께 다룸 |
 | `js/pulip.js`, `js/pulip-worker.js` | 풀잎TTS 내려받기·검증·저장(`pulip-1.0.0` 캐시)과 워커 합성 |
 | `vendor/pulip/`, `vendor/ort/` | 풀잎TTS v1.0.0 모델·발음 변환기, ONNX Runtime Web 1.20.1. 선캐시에 넣지 않음. 파일을 바꾸면 `js/pulip.js`의 크기·SHA-256·`CACHE`도 바꿀 것 |
@@ -50,6 +57,23 @@ node tests/run.mjs           # 본문 해시와 핵심 로직 점검
 ```
 
 실제 AI를 붙일 때 API 키를 이 저장소에 넣으면 누구나 볼 수 있습니다. 반드시 별도 서버를 거치세요.
+
+## 로그인 켜는 방법
+
+지금은 꺼져 있고, 누르면 "준비 중"이라고 알립니다. 아래를 차례로 마친 뒤에만 켭니다. 이 앱만의 **새 Firebase 프로젝트**를 쓰고, 다른 서비스의 프로젝트에 섞지 않습니다.
+
+1. Firebase 새 프로젝트를 만들고 Authentication을 시작합니다. Firestore는 서울(`asia-northeast3`)로 만듭니다. Functions에는 Blaze(사용한 만큼 결제) 요금제가 필요하니 예산 알림도 함께 겁니다.
+2. 프로젝트 설정에서 웹 앱을 추가하고 `apiKey`, `authDomain`, `projectId`, `appId`를 `js/firebase-config.js`에 적습니다.
+3. Google Cloud 콘솔에서 OAuth 동의 화면과 **웹 클라이언트 ID**를 만듭니다. 승인된 리디렉션 URI에 `https://craftburgers1.github.io/bible-hymnal/`을 끝의 `/`까지 똑같이 넣고, ID를 `GOOGLE_CLIENT_ID`에 적습니다.
+4. Kakao Developers에서 앱을 만들고 카카오 로그인을 켭니다. 같은 주소를 Redirect URI로 등록하고, 동의 항목에서 닉네임과 이메일을 정하고, Client Secret을 켭니다. **REST API 키**만 `KAKAO_REST_KEY`에 적습니다.
+5. 비밀값은 저장소에 적지 않고 Secret Manager에 넣습니다: `firebase functions:secrets:set KAKAO_CLIENT_SECRET`
+6. `functions/.env`에 `KAKAO_REST_KEY=`와 `GOOGLE_CLIENT_ID=`를 적습니다(이 파일은 커밋되지 않습니다). 앱 주소가 바뀌면 `APP_ORIGIN`, `APP_URL`도 적습니다.
+7. 함수의 서비스 계정에 "서비스 계정 토큰 생성자" 역할을 줍니다. 커스텀 토큰을 만드는 데 필요합니다.
+8. `cd functions && npm install`, 이어서 `firebase deploy --only functions:bible-hymnal,firestore --project <새 프로젝트 ID>`
+9. 개인정보 처리방침을 올리고 구글·카카오 앱 설정에 그 주소를 적습니다.
+10. `js/firebase-config.js`의 `AUTH_ENABLED`를 `true`로 바꾸고 `python3 tools/build_app.py`를 돌립니다. 확인에 필요한 세 주소만 CSP에 열립니다. 시험을 돌리고 커밋합니다.
+
+켠 뒤에는 실제 구글·카카오 계정으로 로그인, 초대 보너스, 로그아웃, 계정 삭제를 한 번씩 확인하세요. 서버 초안은 아직 실제 프로젝트에서 돌려 보지 않았습니다. 계정을 지우고 다시 가입하면 초대 보너스를 또 받을 수 있는 한계도 있습니다.
 
 ## 출처와 저작권
 

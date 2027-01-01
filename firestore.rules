@@ -1,0 +1,11 @@
+rules_version = '2';
+// 초안. 쓰기는 모두 서버 함수가 한다. 초대 코드 문서는 아무도 직접 읽을 수 없다.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      match /events/{id} { allow read: if request.auth != null && request.auth.uid == uid; }
+    }
+    match /{rest=**} { allow read, write: if false; }
+  }
+}

@@ -1,10 +1,13 @@
 // 기록은 이 기기의 localStorage에만 저장한다. 서버 전송 없음.
+import { THEMES, CODE } from "./growth.js";
 const KEY = "bh1";
 const DEFAULTS = {
-  set: { theme: "auto", fs: 19, lh: 1.95, serif: true, gloss: true, hfs: 20, hlh: 1.8, align: "center", rate: 0.85, rateV: 2, voice: "", next: true, engine: "pulip", tone: 2, toneV: 1 },
+  set: { theme: "auto", fs: 19, lh: 1.95, serif: true, gloss: true, hfs: 20, hlh: 1.8, align: "center", rate: 0.85, rateV: 2, voice: "", next: true, engine: "pulip", tone: 2, toneV: 1, bg: "dawn" },
   last: null, hl: {}, bm: {}, memo: {}, read: {}, days: {}, fav: [], plans: {}, seen: false,
   // 습관: 날짜별 기도(m·d·n), 마친 퀴즈, 읽은 잠언 장·시편 편, 최근 읽은 장, 풀던 문제, 기도문에 넣을 이름
   pray: {}, quiz: {}, prov: {}, psalm: {}, recent: [], qz: null, name: "", asked: false,
+  // 자람과 초대: 체험을 시작한 때, 연속 보너스를 받은 때, 끝까지 들은 날, 내 초대 코드, 나를 초대한 코드
+  trial: null, bonus: {}, heard: {}, code: "", ref: "",
 };
 const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
 
@@ -24,6 +27,7 @@ export function sanitize(raw) {
   // 기본 목소리를 바람으로 바꾸기 전 저장본(toneV 없음)은 한 번 바람으로 옮긴다
   if (raw.set?.toneV !== 1 || ![0, 1, 2].includes(out.set.tone)) out.set.tone = 2;
   out.set.toneV = 1;
+  if (!THEMES.some((t) => t.id === out.set.bg)) out.set.bg = "dawn";
   out.set.voice = out.set.voice.slice(0, 200);
   if (!["left", "center"].includes(out.set.align)) out.set.align = "center";
   if (isObj(raw.last) && num(raw.last.b) && num(raw.last.c)) out.last = { b: raw.last.b, c: raw.last.c, v: num(raw.last.v) ? raw.last.v : 1 };
@@ -45,6 +49,12 @@ export function sanitize(raw) {
   if (isObj(raw.qz) && day(raw.qz.d) && nth(4)(raw.qz.i)) out.qz = { d: raw.qz.d, i: raw.qz.i };
   if (typeof raw.name === "string") out.name = raw.name.trim().slice(0, 12);
   out.asked = raw.asked === true;
+  const past = (v) => num(v) && v > 0 && v < Date.now() + 864e5; // 시계를 앞당겨 둔 기록은 받지 않는다
+  if (isObj(raw.trial) && past(raw.trial.start)) out.trial = { start: raw.trial.start };
+  out.bonus = pick(raw.bonus, /^(7|30)$/, past);
+  out.heard = pick(raw.heard, D, (v) => v === 1);
+  if (CODE.test(raw.code)) out.code = raw.code;
+  if (CODE.test(raw.ref) && raw.ref !== out.code) out.ref = raw.ref;
   return out;
 }
 

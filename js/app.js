@@ -8,7 +8,10 @@ import { openWorship } from "./worship.js";
 import { openStage, closeStage } from "./stage.js";
 import * as H from "./habit.js";
 import { cleanName, prayerICS } from "./daily.js";
-import { appUrl } from "./plus.js";
+import { appUrl, inviteUrl } from "./plus.js";
+import * as M from "./member.js";
+import { THEMES, LEVELS, refOf } from "./growth.js";
+import { authReady } from "./firebase-config.js";
 import * as T from "./tts.js";
 import * as P from "./pulip.js";
 import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, copyText, calm } from "./ui.js";
@@ -30,6 +33,7 @@ const isDark = () => document.documentElement.dataset.theme === "dark";
 // ── 화면 전환 ──
 async function route({ keep = false, reading = false } = {}) {
   if (!keep && !reading) T.stop(); // 화면을 옮기면 읽던 소리도 멈춘다
+  if (!S.trial) { S.trial = { start: Date.now() }; save(); } // 처음 연 때, 또는 이 기능이 생긴 뒤 처음 연 때부터
   if (!D.books.length) return booting ? undefined : boot(); // 데이터가 오기 전에 탭을 눌러도 boot가 끝나며 그 화면을 연다
   const my = ++seq, y = main.scrollTop;
   const [name = "today", ...a] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent).filter((x, i) => x || i);
@@ -126,7 +130,7 @@ function memoSheet(r) {
   const ta = $("#mt", el);
   ta.value = S.memo[id]?.t || "";
   ta.focus();
-  $("#ms", el).onclick = () => { const t = ta.value.trim(); if (t) S.memo[id] = { t, ts: Date.now() }; else delete S.memo[id]; markDay(); if (save()) toast("저장했어요"); dismiss(); refresh(); };
+  $("#ms", el).onclick = () => { const t = ta.value.trim(); if (t) S.memo[id] = { t, ts: Date.now() }; else delete S.memo[id]; const g = H.gain(markDay); if (g.ok) toast(g.badge || "저장했어요"); dismiss(); refresh(); };
   if ($("#md", el)) $("#md", el).onclick = () => { delete S.memo[id]; save(); toast("메모를 지웠어요"); dismiss(); refresh(); };
 }
 
@@ -205,6 +209,13 @@ function searchSheet(q0 = "") {
   if (q0) $("#full", box)?.click();
 }
 
+let fromTop = true; // 장의 처음부터 듣고 있는지
+// 한 장이나 한 편을 끝까지 들으면 하루 한 번 기록한다
+T.onFinish((id) => {
+  if (!/^(bible|pray|prov|psalm|stage)$/.test(id) || (id === "bible" && !fromTop) || S.heard[dayKey()]) return;
+  const r = H.gain(() => { S.heard[dayKey()] = 1; markDay(); });
+  if (r.ok) toast(r.badge || "오늘 말씀을 끝까지 들었어요");
+});
 // ── 듣기 ── 성경은 절마다 금빛으로 짚어 가며 읽고, 탭 막대 위에 작은 재생 막대를 띄운다.
 T.hook("bible", {
   items: verses,
@@ -231,7 +242,7 @@ T.hook("bible", {
     if (!to) return null;
     const [b, c] = to;
     history.replaceState(null, "", `#/bible/${b}/${c}`); // 여러 장을 들어도 뒤로가기 한 번이면 처음 자리로
-    await route({ reading: true });
+    await route({ reading: true }); fromTop = true;
     return here.b === b && here.c === c ? T.packItems(verses()) : null;
   },
   onStop() { $("#player")?.remove(); document.body.classList.remove("reading"); $$(".v.now").forEach((e) => e.classList.remove("now")); },
@@ -253,7 +264,9 @@ function settingsSheet() {
   <h3>글자</h3><p class="scr preview">여호와는 나의 목자시니 <br>내가 부족함이 없으리로다</p>
   ${hy ? rng("hfs", "가사 크기", 16, 40, 1) + rng("hlh", "줄 간격", 1.4, 2.6, 0.1) + row("정렬", seg("align", [["left", "왼쪽"], ["center", "가운데"]])) : rng("fs", "본문 크기", 15, 36, 1) + rng("lh", "줄 간격", 1.5, 2.6, 0.05)}
   ${row("글꼴", seg("serif", [[true, "명조"], [false, "고딕"]]))}${hy ? "" : row("낱말 풀이 밑줄", seg("gloss", [[true, "보기"], [false, "숨기기"]]))}
-  <h3>화면</h3>${seg("theme", [["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]], "wide")}`, { label: "설정", onClose: () => { if (T.playing("preview")) T.stop(); if (location.hash === "#/me") refresh(); } });
+  <h3>화면</h3>${seg("theme", [["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]], "wide")}
+  <h3>말씀 카드 배경</h3>${M.themePicker()}
+  <h3>함께</h3><div class="list"><button class="row" data-a="invite-sheet"><span class="grow"><strong>친구 초대하기</strong><small>초대 코드와 링크</small></span>${icon("gift")}</button><button class="row" data-a="login-sheet"><span class="grow"><strong>로그인 (선택)</strong><small>하지 않아도 모두 쓸 수 있어요</small></span>${icon("user")}</button></div>`, { label: "설정", onClose: () => { if (T.playing("preview")) T.stop(); if (location.hash === "#/me") refresh(); } });
   const vo = $("#vo", el), vn = $("#vn", el), box = $("#vfile", el), pv = $(".preview", el);
   const voices = async () => {
     const own = s.engine === "pulip";
@@ -317,6 +330,38 @@ async function doAsk(q, box) {
   box.scrollIntoView({ block: "start" });
 }
 
+// 되돌릴 수 없는 일은 한 번 더 묻는다
+function sure(title, text, yes, fn) {
+  const el = openSheet(`<h2>${title}</h2><p>${text}</p><div class="two"><button class="btn" data-a="close">그만두기</button><button class="btn ghost" id="yes">${yes}</button></div>`, { label: title });
+  $("#yes", el).onclick = fn;
+}
+
+// ── 로그인 ──
+async function loginSheet() {
+  if (!authReady()) return void openSheet(M.loginHTML(null), { label: "로그인" });
+  const el = openSheet(M.loginHTML(undefined), { label: "로그인" }), box = $(".sheet-in", el);
+  try { box.innerHTML = M.loginHTML(await (await import("./auth.js")).profile()); } catch { box.innerHTML = M.loginHTML(null); toast("지금은 로그인을 확인할 수 없어요. 인터넷 연결을 확인해 주세요"); }
+}
+async function syncMember(auth) { // 서버가 확인한 보너스만 받아 온다
+  const code = await auth.sync({ code: M.myCode(), ref: S.ref });
+  if (code) { S.code = code; S.ref = ""; save(); } // 초대 확인은 서버가 끝냈다
+  refresh();
+}
+// 초대 링크(?ref=)나 로그인 화면에서 돌아온 주소를 처리하고, 주소창은 깨끗이 되돌린다
+async function arrive() {
+  const { search, hash, pathname } = location, q = new URLSearchParams(search), back = authReady() && (q.has("state") || /^#.*\bstate=/.test(hash));
+  if (q.has("ref")) { const ref = refOf(search, S.code); if (ref && !S.ref) { S.ref = ref; save(); } q.delete("ref"); }
+  if (back) for (const k of ["code", "state", "error", "error_description"]) q.delete(k);
+  const clean = `${pathname}${String(q) ? `?${q}` : ""}${back && !hash.startsWith("#/") ? "#/me" : hash}`;
+  if (clean !== pathname + search + hash) history.replaceState(history.state, "", clean);
+  if (!authReady()) return;
+  try {
+    const auth = await import("./auth.js");
+    if (back) { await auth.finish(search, hash); toast("로그인했어요"); }
+    if (auth.saved()) await syncMember(auth);
+  } catch (e) { if (back) toast(e.message === "cancel" ? "로그인을 그만두었어요" : "로그인하지 못했어요. 잠시 뒤 다시 해 주세요"); }
+}
+
 function markRead(k, on = true) { if (on) { S.read[k] = dayKey(); markDay(); } else delete S.read[k]; }
 
 // ── 누르기 ──
@@ -341,8 +386,8 @@ const A = {
   amen: (d, el) => H.amen(d.k, el),
   wise: (d) => { H.wiseDone(d.kind, d.c); refresh(); },
   pick: (d, el) => H.pickOption(+d.i, el), qnext: () => route(),
-  listen: (d, el) => T.listen(el), unlisten: T.stop, rate: T.nextRate,
-  "say-verse": (d) => { const l = verses(), i = l.findIndex((x) => x.v === +d.v); if (i < 0) return; T.play("bible", T.packItems(d.one ? [l[i]] : l.slice(i)), !!d.one); dismiss(); },
+  listen: (d, el) => { fromTop = true; T.listen(el); }, unlisten: T.stop, rate: T.nextRate,
+  "say-verse": (d) => { const l = verses(), i = l.findIndex((x) => x.v === +d.v); if (i < 0) return; fromTop = !d.one && i === 0; T.play("bible", T.packItems(d.one ? [l[i]] : l.slice(i)), !!d.one); dismiss(); },
   "voice-get": () => T.fetchVoice().then(repaintFile, (e) => { repaintFile(); if (e.message !== "cancel") toast("음성을 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요"); }),
   "voice-cancel": T.cancelLoad, "voice-retry": () => T.answer(false), "voice-plain": () => T.answer(true), "voice-no": T.closeAsk,
   "voice-del": async () => { T.stop(); await P.remove(); repaintFile(); toast("음성 파일을 지웠어요"); },
@@ -351,9 +396,31 @@ const A = {
   name: () => openSheet(H.nameSheet(), { label: "기도문에 들어가는 이름" }),
   "name-skip": () => { S.name = ""; S.asked = true; save(); dismiss(); refresh(); },
   ics: () => { saveFile(new Blob([prayerICS(appUrl())], { type: "text/calendar;charset=utf-8" }), "prayer-times.ics"); toast("캘린더 파일을 만들었어요. 열면 기도 시간이 들어가요"); },
-  plus: () => openSheet(H.plusHTML(), { label: "친구 초대와 플러스 안내" }),
-  invite: async () => { if (!navigator.share) return A["invite-copy"](); try { await navigator.share({ title: "말씀과 찬송", text: "함께 기도하고 말씀 읽어요. 광고 없는 무료 성경 앱이에요.", url: appUrl() }); } catch (e) { if (e.name !== "AbortError") A["invite-copy"](); } },
-  "invite-copy": () => copyText(appUrl(), "초대 링크를 복사했어요"),
+  "invite-sheet": M.inviteSheet,
+  invite: async () => {
+    if (!navigator.share) return A["invite-copy"]();
+    try { await navigator.share({ title: "말씀과 찬송", text: M.INVITE_TEXT, url: inviteUrl(M.myCode()) }); } catch (e) { if (e.name !== "AbortError") A["invite-copy"](); }
+  },
+  "invite-copy": () => copyText(inviteUrl(M.myCode()), "초대 링크를 복사했어요"),
+  "code-copy": () => copyText(M.myCode(), "초대 코드를 복사했어요"),
+  bg: (d) => {
+    const t = THEMES.find((x) => x.id === d.id);
+    if (t.lv > M.level().i) return toast(`${t.name}, ${LEVELS[t.lv].name} 레벨에서 열려요`);
+    S.set.bg = t.id; save();
+    $$(".bgs").forEach((e) => { e.outerHTML = M.themePicker(); });
+    $(`.sheet .bgs [data-id="${t.id}"], .bgs [data-id="${t.id}"]`)?.focus({ preventScroll: true });
+  },
+  "login-sheet": loginSheet,
+  login: async (d) => {
+    if (!authReady()) return toast("로그인 준비 중이에요. 지금도 모든 기능을 그대로 쓸 수 있어요");
+    try { (await import("./auth.js")).start(d.p); } catch { toast("로그인 화면을 열지 못했어요. 인터넷 연결을 확인해 주세요"); }
+  },
+  logout: async () => { (await import("./auth.js")).logout(); toast("로그아웃했어요"); dismiss(); refresh(); },
+  "account-delete": () => sure("계정을 삭제할까요?", "서버의 이름·이메일과 초대 기록이 지워지고 되돌릴 수 없어요. 이 기기의 기록은 남아요.", "계정 삭제", async () => {
+    try { await (await import("./auth.js")).deleteAccount(); toast("계정을 삭제했어요"); } catch { toast("계정을 삭제하지 못했어요. 잠시 뒤 다시 해 주세요"); }
+    dismiss(); refresh();
+  }),
+  wipe: () => sure("이 기기의 기록을 지울까요?", "읽은 장, 메모, 형광펜, 기도 기록, 체험과 레벨이 모두 지워지고 되돌릴 수 없어요. 필요하면 먼저 백업 파일을 만들어 두세요.", "모두 지우기", () => { replaceAll(null); localStorage.removeItem("bh1"); location.replace(appUrl()); }),
   "table-b": (d) => {
     const b = +d.b, bk = D.books[b - 1];
     const el = openSheet(`<h2>${bk.n}</h2><p class="fine">읽은 장을 눌러 표시하세요.</p><div class="grid6">${bk.v.map((_, i) => `<button data-k="${b}.${i + 1}" aria-pressed="${!!S.read[`${b}.${i + 1}`]}">${i + 1}</button>`).join("")}</div><a class="btn soft wide" href="#/bible/${b}/1">${bk.n} 읽기</a>`, { label: `${bk.n} 통독표`, onClose: refresh });
@@ -455,6 +522,7 @@ if (history.state?.sheet) history.replaceState(null, "");
 onSaveFail(() => toast("저장 공간이 부족해 기록하지 못했어요"));
 applyTheme();
 rubberBand(main, view);
+arrive();
 H.startClock(() => { if (!$("#stage") && !$(".sheet") && document.activeElement?.tagName !== "INPUT" && /^#?$|^#\/(today|pray|prov|psalm|quiz|me)/.test(location.hash)) refresh(); });
 boot();
 if ("serviceWorker" in navigator && location.protocol !== "file:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

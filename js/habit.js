@@ -2,7 +2,9 @@
 import { S, save, dayKey, streak, markDay } from "./store.js";
 import { getJSON, refName, refHash, readRef } from "./data.js";
 import { SLOTS, SLOT, slotNow, nextSlot, hms, prayerOf, fillName, proverbOf, psalmOf, quizOf, midnight, puzzle, ARTS, PIECES, CELLS, weekPrayers, badgeState, monthCells } from "./daily.js";
-import { PLUS, won } from "./plus.js";
+import { PLUS } from "./plus.js";
+import { dueBonus, THEMES } from "./growth.js";
+import { level, tickTrial } from "./member.js";
 import { $, $$, esc, icon, toast, calm } from "./ui.js";
 import { head, backBtn } from "./views.js";
 import { listenBtn, stop } from "./tts.js";
@@ -14,12 +16,19 @@ const KINDS = {
 const todayKey = () => dayKey();
 const prayed = (k, d = todayKey()) => (S.pray[d] || "").includes(k);
 
-// 기록을 남기고, 그 일로 새로 얻은 배지가 있으면 알려 준다.
+// 기록을 남기고, 그 일로 새로 얻은 배지·연속 보너스·레벨·배경이 있으면 알려 준다.
 export function gain(fn) {
-  const had = new Set(badgeState(S).filter((b) => b.on).map((b) => b.id));
+  const had = new Set(badgeState(S).filter((b) => b.on).map((b) => b.id)), was = level().i;
   fn();
-  const ok = save(), won = badgeState(S).filter((b) => b.on && !had.has(b.id));
-  return { ok, badge: won.length ? `새 배지를 받았어요 · ${won.map((b) => b.name).join(", ")}` : "" };
+  const bonus = dueBonus(S.bonus, streak(S.days));
+  for (const n of bonus) S.bonus[n] = Date.now();
+  const ok = save(), won = badgeState(S).filter((b) => b.on && !had.has(b.id)), l = level();
+  return { ok, badge: [
+    won.length && `새 배지를 받았어요 · ${won.map((b) => b.name).join(", ")}`,
+    ...bonus.map((n) => `${n}일을 이어 걸었어요 · 체험 ${PLUS.STREAK_BONUS[n]}일을 더 드려요`),
+    l.i > was && `${l.name}${l.i > 2 ? "로" : "으로"} 자랐어요`,
+    ...THEMES.filter((t) => t.lv > was && t.lv <= l.i).map((t) => `새 카드 배경이 열렸어요 · ${t.name}`),
+  ].filter(Boolean).join("\n") };
 }
 
 // ── 1초마다 가는 시계 ── data-cd가 붙은 자리만 고쳐 쓴다.
@@ -28,6 +37,7 @@ export function startClock(onTurn) {
   setInterval(() => {
     const now = new Date();
     for (const e of $$("[data-cd]")) e.textContent = hms((e.dataset.cd === "pray" ? nextSlot(now).at : midnight(now)) - now);
+    tickTrial();
     if (slotNow(now)?.k !== slot || todayKey() !== day) { slot = slotNow(now)?.k; day = todayKey(); onTurn(); }
   }, 1000);
 }
@@ -189,9 +199,3 @@ export function calendar() {
   <div class="cgrid">${[..."일월화수목금토"].map((w) => `<span>${w}</span>`).join("")}${"<span></span>".repeat(m.lead)}${m.days.map((x) => `<button data-a="cal-day" data-k="${x.k}" class="${x.on ? "on" : ""}${x.pray.length === 3 ? " full" : ""}${x.k === t ? " now" : ""}" ${x.k > t ? "disabled" : ""} aria-label="${x.d}일, ${x.k > t ? "아직 오지 않은 날" : what(x)}"${x.k === chosen ? ' aria-pressed="true"' : ""}>${x.d}</button>`).join("")}</div>
   <p class="csum" aria-live="polite">${pick ? `${pick.d}일 · ${what(pick)}` : `${shown ? `${f.getMonth() + 1}월에는` : "이번 달"} <b>${m.sum}일</b> 함께했어요`}</p></section>`;
 }
-
-// ── 플러스와 초대 ── 지금은 모든 기능이 열려 있다. 초대 성공이나 결제를 흉내 내지 않는다.
-export const plusHTML = () => `<h2>${PLUS.PAYWALL_ENABLED ? "플러스 멤버십" : "지금은 모두 무료예요"}</h2>
-  <p class="lead">광고는 앞으로도 넣지 않아요. 성경과 찬송가 원문 읽기는 영구 무료예요.</p>
-  <section class="pbox"><h3>${icon("gift")}친구 초대</h3><p>친구 한 명이 시작할 때마다 플러스를 <b>${PLUS.INVITE_DAYS}일</b> 더 쓸 수 있게 준비하고 있어요.</p><p class="fine">초대 링크로 친구가 설치하면 서버에서 확인한 뒤 반영해요. 이 확인 기능은 준비 중이라, 지금 보낸 초대는 아직 날짜로 쌓이지 않아요.</p><div class="two"><button class="btn" data-a="invite">${icon("share")}링크 보내기</button><button class="btn soft" data-a="invite-copy">${icon("copy")}링크 복사</button></div></section>
-  <section class="pbox"><h3>${icon("hope")}구독</h3><p class="price"><b>월 ${won(PLUS.MONTH)}</b><span>또는 연 ${won(PLUS.YEAR)}</span></p><p class="fine">초대 대신 고를 수 있는 길이에요. 아직 결제를 받지 않고, 잠긴 기능도 없어요. 시작하기 전에 앱에서 먼저 알려 드릴게요.</p><button class="btn soft wide" disabled>구독 준비 중</button></section>`;

@@ -1,5 +1,6 @@
 // 말씀 카드: 기기 안에서 캔버스로 그린다. 어디에도 올리지 않는다.
 import { refText, refName } from "./data.js";
+import { artUrl } from "./growth.js";
 import { $, $$, openSheet, icon, toast, esc } from "./ui.js";
 
 const T = {
@@ -72,7 +73,7 @@ export async function shareImage(blob, name, text) {
 }
 
 // 묻기 카드 앞면을 1080×1920 그림으로. 화면의 카드와 같은 무대, 같은 종이.
-export async function drawAnswer(text, ref) {
+export async function drawAnswer(text, ref, { art: th, lv }) {
   await document.fonts?.load('40px "BH Serif"', text + ref).catch(() => {});
   const W = 1080, H = 1920, cv = document.createElement("canvas"), x = cv.getContext("2d");
   cv.width = W; cv.height = H;
@@ -80,8 +81,9 @@ export async function drawAnswer(text, ref) {
   rad(W / 2, 860, 1250, [[0, "#4a3f31"], [0.45, "#26221c"], [1, "#12100d"]]); x.fillRect(0, 0, W, H);
   const cw = 860, ch = 1290, l = (W - cw) / 2, t = 312;
   // 화면과 같은 배경. 그림을 못 불러와도 카드는 만든다
-  const art = (n) => { const i = new Image(); i.src = new URL(`../icons/stage-${n}.webp`, import.meta.url).href; return i.decode().then(() => i, () => null); };
-  const [bg, olive, pray] = await Promise.all(["bg", "olive", "pray"].map(art));
+  const art = (n) => { const i = new Image(); i.src = n.startsWith("data:") ? n : artUrl(n); return i.decode().then(() => i, () => null); };
+  const mark = lv.i && icon(lv.icon).replace('class="i"', 'xmlns="http://www.w3.org/2000/svg" width="52" height="52" fill="none" stroke="#9a7743" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"');
+  const [bg, olive, pray, seal] = await Promise.all([th.bg, th.olive, th.pray, mark && `data:image/svg+xml,${encodeURIComponent(mark)}`].map((n) => n && art(n)));
   if (bg) x.drawImage(bg, 0, 0, W, W * bg.height / bg.width);
   if (olive) x.drawImage(olive, 0, H - W * olive.height / olive.width, W, W * olive.height / olive.width);
   if (pray) x.drawImage(pray, (W - 460) / 2, t + 12 - 460 * pray.height / pray.width, 460, 460 * pray.height / pray.width);
@@ -93,6 +95,9 @@ export async function drawAnswer(text, ref) {
   x.restore();
   x.strokeStyle = "#c9ab7a"; x.lineWidth = 3; x.beginPath(); x.roundRect(l + 30, t + 30, cw - 60, ch - 60, 36); x.stroke();
   x.lineWidth = 1.5; x.beginPath(); x.roundRect(l + 42, t + 42, cw - 84, ch - 84, 28); x.stroke();
+  if (seal) { // 새싹부터는 아래 테두리 가운데에 레벨 문양을 얹는다
+    const y = t + ch - 36; x.fillStyle = "#eddfc1"; x.fillRect(W / 2 - 58, y - 12, 116, 24); x.drawImage(seal, W / 2 - 26, y - 30);
+  }
   x.fillStyle = "#b08d55"; x.fillRect(W / 2 - 2, t + 100, 4, 64); x.fillRect(W / 2 - 18, t + 117, 36, 4);
   x.textAlign = "center"; x.textBaseline = "middle";
   const top = t + 210, room = ch - 420;

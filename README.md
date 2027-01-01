@@ -43,6 +43,7 @@
 | `js/member.js` | 체험 게이지, 초대 창, 레벨 카드, 로그인 창 화면 |
 | `js/firebase-config.js` | 로그인 스위치 `AUTH_ENABLED`와 공개 설정값 |
 | `js/push.js` | 말씀 알림의 상태, 구독, 설정 도우미 화면 |
+| `android-native/` | 안드로이드 앱의 홈 화면 기도 카드 소스. 설정은 웹이 `biblebyme://overlay?…`로 건넴 |
 | `js/opening.js` | 앱을 켤 때 한 번 펼쳐지는 말씀 화면. 링크·알림·로그인 복귀로 열 때는 띄우지 않음 |
 | `js/testimony.js`, `data/testimonies.json` | 간증 나눔 화면, 명간증 28편(공개된 사실로 새로 쓴 요약) |
 | `functions/testimony.js` | 간증의 규칙 검사·AI 검수 요청·점수 계산. `GEMINI_API_KEY`가 없으면 규칙 검사만 하고 `moderation: "rule"`로 남긴다 |

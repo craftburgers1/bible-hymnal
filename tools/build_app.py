@@ -59,5 +59,8 @@ if __name__ == "__main__":
     shutil.copyfile(ROOT / "data/devotional.json", ROOT / "functions/devotional.json")  # 알림 서버가 같은 말씀을 보내도록
     books = json.loads((ROOT / "data/books.json").read_text(encoding="utf-8"))
     (ROOT / "functions/books.json").write_text(json.dumps({b["a"]: b["n"] for b in books}, ensure_ascii=False), encoding="utf-8")
+    res = ROOT / "android-native/app/src/main/res"  # 안드로이드 앱이 같은 기도문·종소리·그림을 쓰도록
+    for a, b in [("data/devotional.json", "raw/devotional.json"), ("assets/prayer_chime.ogg", "raw/prayer_chime.ogg"), *[(f"assets/push-{n}.jpg", f"drawable-nodpi/prayer_bg_{n}.jpg") for n in ("morning", "noon", "evening")]]:
+        shutil.copyfile(ROOT / a, res / b)
     csp()
     sw()

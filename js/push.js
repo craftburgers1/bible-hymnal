@@ -86,6 +86,9 @@ export async function test() {
   await reg.showNotification(`${WHEN[k]} 기도 · 성경곁에`, { body: fillName(p.p, S.name), image: at(`assets/push-${ART[k]}.jpg`), actions: [{ action: "amen", title: "🙏 아멘" }, { action: "close", title: "닫기" }], renotify: true, vibrate: [200, 100, 200], icon: at("icons/icon-192.png"), badge: at("icons/icon-192.png"), lang: "ko", tag: "bh-word-test", data: { url: `./#/pray/${k}`, slot: k } });
 }
 
+// 안드로이드 앱(android-native/)의 홈 화면 기도 카드에 지금 설정을 건네는 주소
+export const nativeCardUrl = ({ times, enabled, name, sound }) => `biblebyme://overlay?${[...Object.keys(WHEN).map((k) => `${k}=${times[k]}`), ...Object.keys(WHEN).map((k) => `e${k}=${+enabled[k]}`), `sound=${+sound}`, ...(name ? [`name=${encodeURIComponent(name)}`] : [])].join("&")}`;
+
 // ── 화면 ──
 export const banner = () => showBanner(state, S.push) ? `<section class="card pbn">${icon("bell")}<div class="grow"><h2>아침·점심·저녁 말씀 알림 받아보실래요?</h2><div class="two"><button class="btn" data-a="push-sheet">알림 켜기</button><button class="btn soft" data-a="push-later">나중에</button></div></div></section>` : "";
 // 첫 실행 때 한 번만 여는 안내. 휴대폰의 권한 창은 이 단추를 눌렀을 때만 뜬다
@@ -114,5 +117,6 @@ export function statusHTML(st, p, dev) {
 export const sheetHTML = () => `<h2>아침·점심·저녁 말씀 알림</h2><p class="lead">하루 세 번, 짧은 기도를 보내 드려요.</p>
   <div class="slots3">${Object.entries(WHEN).map(([k, n]) => `<div class="row"><span class="grow">${n}</span><select data-push="${k}" aria-label="${n} 알림 시각">${TIMES.map((t) => `<option value="${t}"${t === S.push.times[k] ? " selected" : ""}>${short(t)}</option>`).join("")}</select><button class="swt" role="switch" aria-checked="${S.push.enabled[k]}" aria-label="${n} 알림" data-a="push-slot" data-k="${k}"></button></div>`).join("")}<div class="row"><span class="grow">알림 종소리</span><button class="swt" role="switch" aria-checked="${S.sound}" aria-label="알림 종소리" data-a="sound-toggle"></button></div></div>
   <p class="fine">웹 알림 자체의 소리는 휴대폰의 시스템 알림음을 따라요. 앱 안에서 기도 화면을 열거나 시험 알림을 보낼 때는 이 은은한 종소리가 울려요.</p>
+  <h3>홈 화면 기도 카드 (안드로이드 앱)</h3><p>다른 앱 위에 아침·점심·저녁 기도 카드를 띄워요.</p><button class="btn soft wide" data-a="native-card">홈 화면 기도 카드 켜기</button><button class="btn ghost wide" data-a="native-card" data-off="1">기도 카드 끄기</button><p class="fine">안드로이드 앱에서만 열려요. 권한을 허용하지 않아도 일반 알림으로 안전하게 보내드려요. 시각이나 이름을 바꾸셨으면 [켜기]를 한 번 더 눌러 주세요.</p>
   <div id="pst">${statusHTML(state, S.push, device())}</div><p class="fine">한국 시각으로 보내 드려요. 알림을 켜면 이 기기의 알림 주소, 고른 시각, 기도문에 넣을 이름(적으신 경우)만 서버에 저장하고, 끄면 지워요.</p>`;
 export const repaint = (root) => { const box = root.querySelector("#pst"); if (box) box.innerHTML = statusHTML(state, S.push, device()); };

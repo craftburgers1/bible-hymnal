@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 기존 매니페스트에 끼워 넣는 조각. uses-permission은 <application> 앞에, 나머지는 <application> 안에 둔다. POST_NOTIFICATIONS는 이미 있다. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application>
+        <!-- taskAffinity를 비워야 열려 있던 앱 화면까지 함께 앞으로 나오지 않는다 -->
+        <activity
+            android:name="com.cockpitstudio.biblebyme.PrayerOverlayActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/PrayerOverlayTheme" />
+
+        <activity
+            android:name="com.cockpitstudio.biblebyme.PrayerBridgeActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/PrayerGuideTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:host="overlay" android:scheme="biblebyme" />
+            </intent-filter>
+        </activity>
+
+        <receiver android:name="com.cockpitstudio.biblebyme.PrayerAlarmReceiver" android:exported="false" />
+        <receiver android:name="com.cockpitstudio.biblebyme.PrayerDismissReceiver" android:exported="false" />
+        <receiver android:name="com.cockpitstudio.biblebyme.PrayerBootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

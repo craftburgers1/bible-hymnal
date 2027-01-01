@@ -516,6 +516,10 @@ const A = {
   },
   "opening-toggle": (d, el) => { S.opening = !S.opening; save(); el.setAttribute("aria-checked", S.opening); },
   "sound-toggle": (d, el) => { S.sound = !S.sound; save(); el.setAttribute("aria-checked", S.sound); N.playChime(); },
+  "native-card": (d) => {
+    if (!/Android/.test(navigator.userAgent)) return toast("안드로이드 앱에서 열 수 있어요");
+    try { location.href = d.off ? "biblebyme://overlay?on=0" : N.nativeCardUrl({ times: S.push.times, enabled: S.push.enabled, name: S.name, sound: S.sound }); } catch { toast("안드로이드 앱에서 열 수 있어요"); }
+  },
   "push-slot": (d, el) => { const on = S.push.enabled[d.k] = !S.push.enabled[d.k]; el.setAttribute("aria-checked", on); pushChanged(); },
   "invite-sheet": M.inviteSheet,
   invite: async () => {

@@ -25,7 +25,7 @@ export function gain(fn) {
   const ok = save(), won = badgeState(S).filter((b) => b.on && !had.has(b.id)), l = level();
   return { ok, badge: [
     won.length && `새 배지를 받았어요 · ${won.map((b) => b.name).join(", ")}`,
-    ...bonus.map((n) => `${n}일을 이어 걸었어요 · 체험 ${PLUS.STREAK_BONUS[n]}일을 더 드려요`),
+    ...bonus.map((n) => `${n}일을 이어 걸었어요 · 말씀 동행이 ${PLUS.STREAK_BONUS[n]}일 더 열렸어요`),
     l.i > was && `${l.name}${l.i > 2 ? "로" : "으로"} 자랐어요`,
     ...THEMES.filter((t) => t.lv > was && t.lv <= l.i).map((t) => `새 카드 배경이 열렸어요 · ${t.name}`),
   ].filter(Boolean).join("\n") };

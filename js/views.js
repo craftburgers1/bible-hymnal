@@ -163,7 +163,7 @@ export function me() {
   <h2 class="sec">기도와 함께</h2><div class="card list">
     <button class="row" data-a="ics"><span class="grow"><strong>휴대폰 캘린더에 기도 시간 넣기</strong><small>아침 6시 · 낮 12시 · 밤 9시, 매일 알림</small></span>${icon("cal")}</button>
     <button class="row" data-a="name"><span class="grow"><strong>기도문에 들어가는 이름</strong><small>${S.name ? `${esc(S.name)} · ` : ""}이 기기에만 저장돼요</small></span>${icon("pen")}</button>
-    <button class="row" data-a="invite-sheet"><span class="grow"><strong>친구와 함께 걷기</strong><small>초대 코드와 링크</small></span>${icon("gift")}</button></div>
+    <button class="row" data-a="invite-sheet"><span class="grow"><strong>친구와 함께 걷기</strong><small>말씀 나누기</small></span>${icon("gift")}</button></div>
   <h2 class="sec">설정</h2><div class="card list">
     <button class="row" data-a="login-sheet"><span class="grow"><strong>로그인 (선택)</strong><small>하지 않아도 모두 쓸 수 있어요</small></span>${icon("user")}</button>
     <button class="row" data-a="settings"><span class="grow"><strong>목소리 · 글자 · 화면 설정</strong><small>${S.set.engine === "pulip" ? `${TONES[S.set.tone]} 목소리` : "휴대폰 기본 음성"} · 속도 ${rateText()} · 글자 ${S.set.fs}</small></span>${icon("gear")}</button>

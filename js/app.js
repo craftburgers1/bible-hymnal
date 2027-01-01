@@ -266,7 +266,7 @@ function settingsSheet() {
   ${row("글꼴", seg("serif", [[true, "명조"], [false, "고딕"]]))}${hy ? "" : row("낱말 풀이 밑줄", seg("gloss", [[true, "보기"], [false, "숨기기"]]))}
   <h3>화면</h3>${seg("theme", [["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]], "wide")}
   <h3>말씀 카드 배경</h3>${M.themePicker()}
-  <h3>함께</h3><div class="list"><button class="row" data-a="invite-sheet"><span class="grow"><strong>친구 초대하기</strong><small>초대 코드와 링크</small></span>${icon("gift")}</button><button class="row" data-a="login-sheet"><span class="grow"><strong>로그인 (선택)</strong><small>하지 않아도 모두 쓸 수 있어요</small></span>${icon("user")}</button></div>`, { label: "설정", onClose: () => { if (T.playing("preview")) T.stop(); if (location.hash === "#/me") refresh(); } });
+  <h3>함께</h3><div class="list"><button class="row" data-a="invite-sheet"><span class="grow"><strong>친구 초대하기</strong><small>말씀 나누기</small></span>${icon("gift")}</button><button class="row" data-a="login-sheet"><span class="grow"><strong>로그인 (선택)</strong><small>하지 않아도 모두 쓸 수 있어요</small></span>${icon("user")}</button></div>`, { label: "설정", onClose: () => { if (T.playing("preview")) T.stop(); if (location.hash === "#/me") refresh(); } });
   const vo = $("#vo", el), vn = $("#vn", el), box = $("#vfile", el), pv = $(".preview", el);
   const voices = async () => {
     const own = s.engine === "pulip";
@@ -421,7 +421,7 @@ const A = {
     try { await (await import("./auth.js")).deleteAccount(); toast("계정을 삭제했어요"); } catch { toast("계정을 삭제하지 못했어요. 잠시 뒤 다시 해 주세요"); }
     dismiss(); refresh();
   }),
-  wipe: () => sure("이 기기의 기록을 지울까요?", "읽은 장, 메모, 형광펜, 기도 기록, 체험과 레벨이 모두 지워지고 되돌릴 수 없어요. 필요하면 먼저 백업 파일을 만들어 두세요.", "모두 지우기", () => { replaceAll(null); localStorage.removeItem("bh1"); location.replace(appUrl()); }),
+  wipe: () => sure("이 기기의 기록을 지울까요?", "읽은 장, 메모, 형광펜, 기도 기록, 말씀 동행과 레벨이 모두 지워지고 되돌릴 수 없어요. 필요하면 먼저 백업 파일을 만들어 두세요.", "모두 지우기", () => { replaceAll(null); localStorage.removeItem("bh1"); location.replace(appUrl()); }),
   "table-b": (d) => {
     const b = +d.b, bk = D.books[b - 1];
     const el = openSheet(`<h2>${bk.n}</h2><p class="fine">읽은 장을 눌러 표시하세요.</p><div class="grid6">${bk.v.map((_, i) => `<button data-k="${b}.${i + 1}" aria-pressed="${!!S.read[`${b}.${i + 1}`]}">${i + 1}</button>`).join("")}</div><a class="btn soft wide" href="#/bible/${b}/1">${bk.n} 읽기</a>`, { label: `${bk.n} 통독표`, onClose: refresh });

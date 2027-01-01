@@ -136,6 +136,8 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   const s = sanitize({ set: { bg: "x" }, trial: { start: "1" }, bonus: { 7: t0, 8: t0, 30: Date.now() + 9e9 }, heard: { "2027-01-01": 1, x: 1 }, code: "ABC2345", ref: "ABC2345" });
   assert.deepEqual([s.set.bg, s.trial, s.bonus, s.heard, s.code, s.ref], ["dawn", null, { 7: t0 }, { "2027-01-01": 1 }, "ABC2345", ""]);
   assert.deepEqual(sanitize(null).trial, null); assert.equal(sanitize({ ref: "abc<" }).ref, "");
+  // 게이지는 "말씀 동행"으로 부르고, 받은 초대 코드 값은 화면에 내지 않는다
+  { const { S, replaceAll } = await import("../js/store.js"), { gauge } = await import("../js/member.js"); for (const [start, word] of [[Date.now(), "말씀 동행"], [1, "모두 열려 있어요"]]) { replaceAll({ trial: { start }, ref: "ABC2345" }); const h = gauge(); assert.ok(S.ref && h.includes(word) && h.includes("확인 대기") && h.includes(`말씀 나누기 +${PLUS.INVITE_DAYS}일`) && !/체험|ABC2345/.test(h)); } replaceAll(null); }
   // 로그인 설정이 모두 차 있고, CSP는 세 주소만 열며, 서버의 보상 값은 앱과 같으며, 비밀값과 선캐시 규칙을 지킨다
   const f = readFileSync(new URL("../functions/index.js", import.meta.url), "utf8"), html = readFileSync(new URL("../index.html", import.meta.url), "utf8"), sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.equal(FC.authReady(), true);

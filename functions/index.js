@@ -5,10 +5,12 @@ import { defineSecret, defineString } from "firebase-functions/params";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import { OAuth2Client } from "google-auth-library";
+import { OAuth2Client, GoogleAuth } from "google-auth-library";
+import { randomBytes } from "node:crypto";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { setVapidDetails, sendNotification } from "web-push";
 import { subId, readSub, kst, isDue, payloadOf } from "./push.js";
+import * as TM from "./testimony.js";
 
 initializeApp();
 const KAKAO_CLIENT_SECRET = defineSecret("KAKAO_CLIENT_SECRET");
@@ -34,7 +36,7 @@ const serve = (o, fn) => onRequest({ ...opts, ...o }, async (req, res) => {
   if (req.method !== "POST") return void res.status(405).json({ error: "method" });
   try { res.json(await fn(req)); } catch (e) {
     if (!e.status) console.error(e.message); // 토큰이나 개인정보는 기록하지 않는다
-    res.status(e.status || 500).json({ error: e.status ? e.message : "server" });
+    res.status(e.status || 500).json({ error: e.status ? e.message : "server", ...(e.reason && { reason: e.reason }) });
   }
 });
 const userOf = async (req) => {
@@ -144,4 +146,95 @@ export const sendDailyWordPush = onSchedule({ schedule: "*/30 * * * *", timeZone
   };
   for (let i = 0; i < jobs.length; i += 50) await Promise.all(jobs.slice(i, i + 50).map(send));
   console.log(`말씀 알림 ${at.today} ${at.hhmm}`, n);
+});
+
+// ── 간증 나눔 ── 검사와 계산은 testimony.js. 글 내용, 키, 회원 번호는 기록하지 않는다
+const GEMINI_MODEL = "gemini-2.5-flash";
+const refuse = (error, reason) => Object.assign(fail(400, error), { reason });
+// 비밀값이 아직 없을 때 secrets에 묶으면 배포가 실패하므로, 실행할 때 찾아본다. 없으면 null이고 규칙 검사만 한다
+let gemini = { until: 0, key: null };
+async function geminiKey() {
+  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
+  if (gemini.until > Date.now()) return gemini.key;
+  let key = null;
+  try {
+    const { data } = await new GoogleAuth({ scopes: "https://www.googleapis.com/auth/cloud-platform" }).request({ url: "https://secretmanager.googleapis.com/v1/projects/bible-hymnal-app/secrets/GEMINI_API_KEY/versions/latest:access", timeout: 5000 });
+    key = Buffer.from(data.payload.data, "base64").toString("utf8").trim() || null;
+  } catch { /* 없거나 읽을 권한이 없다 */ }
+  gemini = { until: Date.now() + 10 * 60 * 1000, key };
+  return key;
+}
+async function aiCheck(t) { // null이면 AI가 보지 못한 것이다
+  const key = await geminiKey();
+  if (!key) return null;
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(TM.aiRequest(t)), signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return TM.readVerdict(await r.json());
+  } catch (e) { console.warn("간증 AI 검수를 못 해 규칙 검사만 적용:", e.name === "Error" ? e.message : e.name); return null; } // 주소에 키가 있으므로 오류 전체를 남기지 않는다
+}
+let salt;
+async function authorSalt() {
+  if (salt) return salt;
+  const ref = db().doc("testimonyMeta/author");
+  salt = await db().runTransaction(async (tx) => {
+    const old = (await tx.get(ref)).data()?.salt;
+    if (old) return old;
+    const made = randomBytes(32).toString("hex");
+    tx.create(ref, { salt: made });
+    return made;
+  });
+  return salt;
+}
+
+export const submitTestimony = serve({}, async (req) => {
+  const uid = await userOf(req), { value, reason } = TM.readTestimony(req.body);
+  if (!value) throw refuse("invalid", reason);
+  const why = TM.filterText(value.nickname, value.title, value.body);
+  if (why) throw refuse("filtered", why);
+  const now = Date.now(), rate = db().doc(`testimonyRate/${uid}`);
+  await db().runTransaction(async (tx) => { // 규칙을 통과한 시도만 센다. AI를 부르는 횟수도 이것으로 묶인다
+    const at = ((await tx.get(rate)).data()?.at || []).filter((x) => now - x < TM.RATE.ms);
+    if (at.length >= TM.RATE.max) throw Object.assign(fail(429, "rate"), { reason: "글을 이어서 여러 번 올리셨어요. 10분쯤 뒤에 다시 나눠 주세요." });
+    tx.set(rate, { at: [...at, now] });
+  });
+  const ai = await aiCheck(value);
+  if (ai && !ai.allow) throw refuse("filtered", ai.reason);
+  const authorKey = TM.authorKeyOf(uid, await authorSalt()), ref = db().collection("testimonies").doc();
+  const t = { ...value, authorKey, status: "approved", amenCount: 0, shareCount: 0, score: 0, reportCount: 0, moderation: ai ? "rule+ai" : "rule", month: TM.monthOf(now), createdAt: now };
+  // 내 글이라는 표시는 본인만 읽는 투표 문서에 둔다
+  await db().batch().create(ref, t).create(ref.collection("votes").doc(uid), { mine: true }).commit();
+  return { ok: true, id: ref.id, authorKey, testimony: { id: ref.id, ...t } };
+});
+
+// 아멘과 공유가 함께 쓰는 자리. change(내 기록)이 { vote, amen, share, out }을 돌려준다
+async function vote(req, change) {
+  const uid = await userOf(req), id = req.body?.id, own = TM.isCurated(id);
+  if (typeof id !== "string" || (!own && !TM.isPost(id))) throw fail(400, "id");
+  const ref = db().doc(`${own ? "testimonyStats" : "testimonies"}/${id}`), mine = ref.collection("votes").doc(uid);
+  return db().runTransaction(async (tx) => {
+    const [d, v] = await Promise.all([tx.get(ref), tx.get(mine)]), t = d.data() || {};
+    if (!own && t.status !== "approved") throw fail(404, "gone");
+    const c = change(v.data() || {}), amenCount = Math.max(0, (t.amenCount || 0) + (c.amen || 0)), shareCount = (t.shareCount || 0) + (c.share || 0), score = TM.scoreOf(amenCount, shareCount);
+    if (c.vote) { tx.set(mine, c.vote, { merge: true }); tx.set(ref, { amenCount, shareCount, score }, { merge: true }); }
+    return { ok: true, ...c.out, amenCount, shareCount, score };
+  });
+}
+export const toggleAmenTestimony = serve({}, (req) => vote(req, (v) => ({ vote: { amen: !v.amen }, amen: v.amen ? -1 : 1, out: { amened: !v.amen } })));
+export const recordShareTestimony = serve({}, (req) => vote(req, (v) => v.shared ? { out: { counted: false } } : { vote: { shared: true }, share: 1, out: { counted: true } }));
+
+export const reportTestimony = serve({}, async (req) => {
+  const uid = await userOf(req), { id, reason } = req.body || {};
+  if (typeof id !== "string" || !TM.isPost(id)) throw fail(400, "id");
+  if (!TM.REASONS.includes(reason)) throw fail(400, "reason");
+  const ref = db().doc(`testimonies/${id}`), mine = db().doc(`testimonyReports/${id}_${uid}`);
+  return db().runTransaction(async (tx) => {
+    const [t, r] = await Promise.all([tx.get(ref), tx.get(mine)]);
+    if (r.exists) return { ok: true, already: true };
+    if (t.data()?.status !== "approved") throw fail(404, "gone");
+    const reportCount = (t.data().reportCount || 0) + 1;
+    tx.create(mine, { id, uid, reason, at: Date.now() });
+    tx.update(ref, { reportCount, ...(reportCount >= TM.HIDE_AT && { status: "hidden" }) });
+    return { ok: true };
+  });
 });

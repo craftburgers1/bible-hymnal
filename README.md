@@ -43,6 +43,8 @@
 | `js/member.js` | 체험 게이지, 초대 창, 레벨 카드, 로그인 창 화면 |
 | `js/firebase-config.js` | 로그인 스위치 `AUTH_ENABLED`와 공개 설정값 |
 | `js/push.js` | 말씀 알림의 상태, 구독, 설정 도우미 화면 |
+| `js/testimony.js`, `data/testimonies.json` | 간증 나눔 화면, 명간증 28편(공개된 사실로 새로 쓴 요약) |
+| `functions/testimony.js` | 간증의 규칙 검사·AI 검수 요청·점수 계산. `GEMINI_API_KEY`가 없으면 규칙 검사만 하고 `moderation: "rule"`로 남긴다 |
 | `js/auth.js` | 구글·카카오 로그인. 로그인할 때만 불러옴 |
 | `CNAME` | 앱 주소 `biblebyme.com` |
 | `terms.html` | 서비스 이용약관. 고치면 시행일과 `js/member.js`의 `TERMS`를 함께 바꿀 것 |

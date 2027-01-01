@@ -7,6 +7,7 @@ const P = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
   book: '<path d="M12 6.5C10 5 7 4.5 3.5 4.8v13.4C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.800V4.800C17 4.5 14 5 12 6.500zM12 6.500V20"/>',
   note: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  people: '<circle cx="9" cy="8" r="3.300"/><path d="M2.800 19.500c.300-3.700 2.800-5.900 6.200-5.900s5.900 2.200 6.200 5.900M15.600 4.900a3.300 3.300 0 0 1 0 6.200M17.600 14c2.100.700 3.400 2.600 3.600 5.500"/>',
   chat: '<path d="M4 5.500h16v11H11l-4.5 3.500v-3.500H4z"/><path d="M8.5 9.500h7M8.5 12.500h4"/>',
   path: '<path d="M6 21c0-5 12-4 12-9.500S7 8 7 3"/><circle cx="18" cy="5" r="2"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
@@ -121,5 +122,5 @@ export function rubberBand(scroller, content) {
   scroller.addEventListener("touchend", end); scroller.addEventListener("touchcancel", end);
 }
 export async function copyText(t, done = "복사했어요") {
-  try { await navigator.clipboard.writeText(t); toast(done); } catch { toast("복사하지 못했어요. 길게 눌러 복사해 주세요"); }
+  try { await navigator.clipboard.writeText(t); toast(done); return true; } catch { toast("복사하지 못했어요. 길게 눌러 복사해 주세요"); return false; }
 }

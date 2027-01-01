@@ -1,5 +1,7 @@
 {
-  "indexes": [],
+  "indexes": [
+    { "collectionGroup": "testimonies", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] }
+  ],
   "fieldOverrides": [
     { "collectionGroup": "events", "fieldPath": "who", "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }] }
   ]

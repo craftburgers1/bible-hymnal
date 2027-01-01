@@ -33,7 +33,7 @@ def icons():
 
 
 def sw():
-    files = ["index.html", "manifest.webmanifest", "terms.html", "css/page.css", "css/app.css", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("js/*.js")), "fonts/bh-serif.woff2", "icons/icon.svg", "icons/icon-192.png", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("icons/stage-*.webp")), *[f"data/{n}.json" for n in ("books", "hymns", "topics", "curated", "glossary", "devotional", "wisdom", "quiz")]]
+    files = ["index.html", "manifest.webmanifest", "terms.html", "css/page.css", "css/app.css", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("js/*.js")), "fonts/bh-serif.woff2", "icons/icon.svg", "icons/icon-192.png", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("icons/stage-*.webp")), *[f"data/{n}.json" for n in ("books", "hymns", "topics", "curated", "glossary", "devotional", "wisdom", "quiz", "testimonies")]]
     v = hashlib.sha256(b"".join((ROOT / f).read_bytes() for f in [*files, "tools/sw.template.js"])).hexdigest()[:10]
     shell = ["./", *files[1:]]
     (ROOT / "sw.js").write_text((ROOT / "tools/sw.template.js").read_text(encoding="utf-8").replace("__VERSION__", v).replace("__SHELL__", json.dumps(shell)), encoding="utf-8")
@@ -45,7 +45,7 @@ def csp():
     conf = (ROOT / "js/firebase-config.js").read_text(encoding="utf-8")
     val = lambda k: (re.search(rf'{k}\s*[:=]\s*"([^"]*)"', conf) or ["", ""])[1]
     on = re.search(r"AUTH_ENABLED\s*=\s*true", conf) and val("projectId")
-    add = f" connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://{val('FUNCTIONS_REGION')}-{val('projectId')}.cloudfunctions.net;" if on else ""
+    add = f" connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://{val('FUNCTIONS_REGION')}-{val('projectId')}.cloudfunctions.net https://firestore.googleapis.com;" if on else ""
     p = ROOT / "index.html"; html = p.read_text(encoding="utf-8")
     new = re.sub(r"(script-src 'self' 'wasm-unsafe-eval';)(?: connect-src [^;]*;)?", lambda m: m[1] + add, html)
     assert "script-src 'self' 'wasm-unsafe-eval';" in new

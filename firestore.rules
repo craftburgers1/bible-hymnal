@@ -1,13 +1,33 @@
 rules_version = '2';
-// 쓰기는 모두 서버 함수가 한다. 초대 코드 문서는 아무도 직접 읽을 수 없다.
+// 쓰기는 모두 서버 함수가 한다(내가 숨긴 작성자 목록만 예외). 초대 코드 문서는 아무도 직접 읽을 수 없다.
 service cloud.firestore {
   match /databases/{db}/documents {
     match /users/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       match /events/{id} { allow read: if request.auth != null && request.auth.uid == uid; }
+      // 내가 숨긴 간증 작성자. 본인만 읽고 쓴다. 숨긴 때만 적을 수 있다
+      match /blocks/{authorKey} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null && request.auth.uid == uid && authorKey.matches('^[0-9a-f]{32}$')
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at is int;
+      }
     }
     // 말씀 알림 구독은 서버 함수만 만진다. 아무도 읽거나 늘어놓을 수 없다.
     match /pushSubs/{id} { allow read, write: if false; }
+    // 간증 나눔. 검수를 통과해 보이는 글만 읽는다. 글·아멘·공유·신고는 모두 서버 함수가 쓴다
+    match /testimonies/{id} {
+      allow read: if resource.data.status == "approved";
+      allow write: if false;
+      match /votes/{uid} { allow get: if request.auth != null && request.auth.uid == uid; allow list, write: if false; }
+    }
+    match /testimonyStats/{id} {
+      allow read: if true;
+      allow write: if false;
+      match /votes/{uid} { allow get: if request.auth != null && request.auth.uid == uid; allow list, write: if false; }
+    }
+    match /testimonyReports/{id} { allow read, write: if false; }
+    match /testimonyRate/{id} { allow read, write: if false; }
+    match /testimonyMeta/{id} { allow read, write: if false; }
     match /{rest=**} { allow read, write: if false; }
   }
 }

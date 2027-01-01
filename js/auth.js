@@ -14,7 +14,7 @@ export function logout() { localStorage.removeItem(KEY); idToken = null; granted
 async function post(url, body, token) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error?.message || j.error || `HTTP ${r.status}`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || j.error || `HTTP ${r.status}`), { status: r.status, reason: j.reason });
   return j;
 }
 
@@ -72,5 +72,15 @@ export async function sync({ code, ref }) {
   granted.events = (Array.isArray(r.events) ? r.events : []).filter((e) => Number.isFinite(e.at) && Number.isFinite(e.days));
   granted.invites = Number.isInteger(r.invites) ? r.invites : 0;
   return CODE.test(r.code) ? r.code : code;
+}
+// ── 간증 나눔 ── 서버 함수 부르기와 Firestore 읽기(REST)
+const needToken = async () => { const t = await token(); if (!t) throw Object.assign(new Error("login"), { status: 401 }); return t; };
+export const call = async (fn, body) => post(`${FN}/${fn}`, body, await needToken());
+export const uid = async () => JSON.parse(atob((await needToken()).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub; // 내 문서의 경로에만 쓴다. 믿을지는 서버가 정한다
+export const DOCS = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
+export async function store(method, path, body) {
+  const r = await fetch(`https://firestore.googleapis.com/v1/${DOCS}${path}`, { method, headers: { Authorization: `Bearer ${await needToken()}`, ...(body && { "Content-Type": "application/json" }) }, body: body && JSON.stringify(body) });
+  if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
+  return r.json();
 }
 export async function deleteAccount() { await post(`${FN}/deleteAccount`, {}, await token()); logout(); }

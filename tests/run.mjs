@@ -141,7 +141,7 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   // 로그인 설정이 모두 차 있고, CSP는 세 주소만 열며, 서버의 보상 값은 앱과 같으며, 비밀값과 선캐시 규칙을 지킨다
   const f = readFileSync(new URL("../functions/index.js", import.meta.url), "utf8"), html = readFileSync(new URL("../index.html", import.meta.url), "utf8"), sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.equal(FC.authReady(), true);
-  assert.equal(html.match(/connect-src[^;]*/)[0], `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://${FC.FUNCTIONS_REGION}-${FC.FIREBASE.projectId}.cloudfunctions.net`);
+  assert.equal(html.match(/connect-src[^;]*/)[0], `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://${FC.FUNCTIONS_REGION}-${FC.FIREBASE.projectId}.cloudfunctions.net https://firestore.googleapis.com`);
   const back = readFileSync(new URL("../auth-kakao.html", import.meta.url), "utf8"); { // 돌아온 값을 맡기고 #/me로 연다. 저장소가 막혀 있으면 주소로 넘긴다
     const run = (search, blocked) => { const kept = {}; let to; new Function("location", "localStorage", back.match(/<script>([^]*)<\/script>/)[1])({ search, replace: (u) => { to = u; } }, { setItem: (k, v) => { if (blocked) throw 1; kept[k] = JSON.parse(v); } }); return [to, kept["bh-auth-return"]?.q]; };
     assert.deepEqual([run("?code=a&state=b"), run("?code=a&state=b", true), run("")], [["./#/me", "?code=a&state=b"], ["./?code=a&state=b", undefined], ["./#/me", undefined]]);
@@ -175,6 +175,35 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   for (const t of [PLUS.MONTH, PLUS.YEAR].map((n) => `${n.toLocaleString("ko-KR")}원`)) assert.ok(T.includes(t)); assert.ok(T.includes(`말씀 동행 ${PLUS.TRIAL_DAYS}일`) && T.includes(`모두 ${PLUS.INVITE_DAYS}일씩`));
   const shell = JSON.parse(sw.match(/SHELL = (\[.*?\])/)[1]); assert.ok(shell.includes("terms.html") && shell.includes("css/page.css") && !shell.includes("privacy.html"));
   for (const p of ["js/member.js", "js/views.js", "js/app.js", "privacy.html", "account-delete.html", "README.md"]) assert.ok(!/로그인 \(선택\)|로그인하지 않아도|로그인 없이|하지 않아도 모두/.test(rd(p)), p);
+}
+// ── 간증 나눔 ──
+{
+  const F = await import("../functions/testimony.js"), C = await import("../js/testimony.js"), rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8"), own = JSON.parse(rd("data/testimonies.json")), idx = rd("functions/index.js");
+  // 명간증: 28편, id와 인물이 겹치지 않고, 종류마다 네 편 이상, 제 필터를 스스로 통과한다
+  assert.ok(own.length >= 25 && own.length <= 30 && new Set(own.map((t) => t.id)).size === own.length && new Set(own.map((t) => t.person)).size === own.length); assert.deepEqual(C.CATS, F.CATS);
+  for (const t of own) { assert.ok(F.isCurated(t.id) && F.CATS.includes(t.category) && /^(해외|국내) · ./.test(t.badge) && t.title && t.source.length > 10 && t.body.length >= 400 && t.body.length <= 900, t.id); assert.equal(F.filterText(t.title, t.body), null, t.id); }
+  for (const c of F.CATS) assert.ok(own.filter((t) => t.category === c).length >= (c === "해외 이야기" ? 12 : 4), c);
+  // 막을 글과 통과할 글. 아픈 경험을 적은 회복 간증은 막지 않는다
+  for (const t of ["연락 주세요 010-1234-5678", "01012345678", "공일공 일이삼사", "test@naver.com", "bit.ly/abc", "https://a.b", "t.me/abc", "오픈채팅으로 오세요", "국민은행 123456-78-123456", "900101-1234567", "씨발", "시.발 놈", "ㅅㅂ 진짜", "개새끼야", "조건만남 해요", "토토사이트 추천", "주식 리딩방 오세요", "코인 투자 하실 분", "당일대출 가능합니다", "쿠폰 코드 드려요", "회원 모집합니다", "제품 판매합니다", "신천지 말씀이 참 진리입니다", "성경공부 신청하세요", "개종하세요", "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ", "좋아요 ".repeat(9)]) assert.ok(F.filterText(t), t);
+  for (const t of ["도박 중독에서 벗어나게 하신 하나님께 감사드려요. 토토에 빠져 집을 잃을 뻔했습니다", "주식으로 큰돈을 잃고 기도원에 올라가 사흘을 울었어요", "친구의 전도로 부흥회에 갔다가 은혜를 받았습니다", "구역 성경공부에 초대받아 갔어요", "신천지에서 빠져나와 다시 교회로 돌아왔습니다", "2026-12-25 성탄절에 세례를 받았어요", "요한복음 3:16, 시편 23편 1-6절", "ㅠㅠㅠㅠㅠㅠㅠㅠㅠ 감사합니다!!!!!!!!!", "신앙의 시발점이 되었습니다", "잠을 자지 못하고 앞을 보지 못했어요", "대출이 막혀 막막할 때 상담해 주신 목사님", "1,500,000원이 필요했는데"]) assert.equal(F.filterText(t), null, t);
+  // 길이의 경계
+  const ok = { title: "가나다라", category: F.CATS[0], body: "가".repeat(10) + "나다라마바사아자차카".repeat(2), nickname: "성도" }, L = (n) => "가나다라마".repeat(400).slice(0, n);
+  assert.deepEqual(F.readTestimony(ok).value, ok); assert.equal(F.readTestimony({ ...ok, nickname: " 은\u200b혜 " }).value.nickname, "은혜");
+  for (const [k, n, y] of [["title", 3, 0], ["title", 4, 1], ["title", 60, 1], ["title", 61, 0], ["body", 29, 0], ["body", 30, 1], ["body", 1500, 1], ["body", 1501, 0], ["nickname", 1, 0], ["nickname", 2, 1], ["nickname", 12, 1], ["nickname", 13, 0]]) assert.equal(!!F.readTestimony({ ...ok, [k]: L(n) }).value, !!y, k + n);
+  for (const b of [null, {}, { ...ok, category: "성도 나눔" }, { ...ok, nickname: "a@b" }, { ...ok, nickname: "나01012" }, { ...ok, title: 1234 }]) assert.ok(F.readTestimony(b).reason);
+  // 점수, 한국 달, 되짚을 수 없는 작성자 표시, AI 답 읽기
+  assert.equal(F.scoreOf(3, 2), 7); assert.equal(F.monthOf(Date.UTC(2026, 11, 31, 15)), "2027-01"); assert.equal(C.monthNow(Date.UTC(2026, 11, 31, 14, 59)), "2026-12");
+  assert.match(F.authorKeyOf("kakao_1", "s"), /^[0-9a-f]{32}$/); assert.notEqual(F.authorKeyOf("kakao_1", "s"), F.authorKeyOf("kakao_1", "t"));
+  const say = (x) => ({ candidates: [{ content: { parts: [{ text: x }] } }] }); assert.deepEqual(F.readVerdict(say('{"allow":true}')), { allow: true, reason: "" }); assert.equal(F.readVerdict(say('{"allow":false,"reason":"광고예요"}')).reason, "광고예요"); for (const x of [{}, say("예"), say('{"allow":"yes"}')]) assert.throws(() => F.readVerdict(x));
+  // 이달의 간증: 이번 달 최고점, 같으면 최신, 없으면 명간증 점수, 그것도 없으면 첫 편
+  const P = (id, score, createdAt, month = "2027-01") => ({ id, score, createdAt, month, category: F.CATS[0] }), ps = [P("a", 3, 1), P("b", 3, 2), P("c", 9, 3, "2026-12")];
+  assert.equal(C.bestOf(own, ps, {}, "2027-01").id, "b"); assert.equal(C.bestOf(own, [], { "c-05": { score: 4 } }, "2027-01").id, "c-05"); assert.equal(C.bestOf(own, [], null, "2027-01").id, own[0].id);
+  assert.deepEqual(C.pick("전체", own, ps, ps[1]).slice(0, 3).map((t) => t.id), ["a", "c", own[0].id]); assert.equal(C.pick("성도 나눔", own, ps).length, 3); assert.ok(C.pick(F.CATS[0], own, ps).every((t) => t.category === F.CATS[0]));
+  // 규칙과 색인, 함수 이름, 없는 비밀값을 묶지 않는지, 숨긴 작성자 저장
+  const rule = (n) => rd("firestore.rules").split(`match /${n}/`)[1].split("match /")[0]; assert.ok(rule("testimonies").includes('resource.data.status == "approved"') && rule("testimonies").includes("write: if false") && rule("testimonyStats").includes("write: if false")); for (const n of ["testimonyReports", "testimonyRate", "testimonyMeta", "pushSubs"]) assert.ok(rule(n).includes("read, write: if false"), n);
+  const ix = JSON.parse(rd("firestore.indexes.json")); assert.deepEqual(ix.indexes[0].fields.map((f) => `${f.fieldPath} ${f.order}`), ["status ASCENDING", "createdAt DESCENDING"]); assert.equal(ix.fieldOverrides.length, 1);
+  for (const n of ["submitTestimony", "toggleAmenTestimony", "recordShareTestimony", "reportTestimony", "snsAuth", "claimInvite", "deleteAccount", "savePushToken", "removePushToken", "sendDailyWordPush"]) assert.ok(idx.includes(`export const ${n} = `), n);
+  assert.ok(!/defineSecret\("GEMINI/.test(idx) && !/AIza/.test(idx)); assert.deepEqual(sanitize({ blocks: ["a".repeat(32), "a".repeat(32), "kakao_1", 3] }).blocks, ["a".repeat(32)]); assert.ok(JSON.parse(rd("sw.js").match(/SHELL = (\[.*?\])/)[1]).includes("data/testimonies.json"));
 }
 // ── 말씀 알림 ──
 {

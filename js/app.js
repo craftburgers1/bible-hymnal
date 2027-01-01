@@ -13,13 +13,14 @@ import * as M from "./member.js";
 import { THEMES, LEVELS, refOf } from "./growth.js";
 import { authReady } from "./firebase-config.js";
 import * as N from "./push.js";
+import * as TM from "./testimony.js";
 import * as T from "./tts.js";
 import * as P from "./pulip.js";
 import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, copyText, calm } from "./ui.js";
 
 const main = $("#main"), view = $("#view");
-const TABS = [["today", "오늘", "sun"], ["bible", "성경", "book"], ["hymns", "찬송", "note"], ["ask", "묻기", "chat"], ["me", "나의 길", "path"]];
-const TAB_OF = { hymn: "hymns", plan: "me", table: "me", notes: "me", badges: "me", pray: "today", prov: "today", psalm: "today", quiz: "today" };
+const TABS = [["today", "오늘", "sun"], ["bible", "성경", "book"], ["hymns", "찬송", "note"], ["testimonies", "간증", "people"], ["ask", "묻기", "chat"], ["me", "나의 길", "path"]];
+const TAB_OF = { hymn: "hymns", testimony: "testimonies", plan: "me", table: "me", notes: "me", badges: "me", pray: "today", prov: "today", psalm: "today", quiz: "today" };
 let booting = false, here = { b: 0, c: 0, h: 0 }, seq = 0;
 
 // ── 테마 ──
@@ -51,6 +52,8 @@ async function route({ keep = false, reading = false } = {}) {
       if (my === seq && !keep) { S.last = { b, c, v: target || 1 }; markRecent(`${b}.${c}`); save(); }
     } else if (p === "hymns") out = V.hymns();
     else if (p === "hymn") { out = V.hymn(+a[0]); h.h = V.HYMN(+a[0]) ? +a[0] : 0; }
+    else if (p === "testimonies") out = await TM.listView();
+    else if (p === "testimony") out = await TM.detailView(a[0]);
     else if (p === "ask") out = a[0] ? V.askMissing() : V.askView();
     else if (p === "me") { if (!keep) H.resetMonth(); out = V.me(); }
     else if (p === "pray") out = await H.prayView(a[0]);
@@ -386,7 +389,7 @@ function showGate() {
 function passGate() {
   gate.remove(); gate = null;
   document.body.classList.remove("gated");
-  history.replaceState(null, "", "#/today");
+  history.replaceState(null, "", TM.takeOpen() || "#/today"); // 공유받은 간증으로 들어왔으면 그 글부터
   if (M.agree.push) { S.push.intro = 0; save(); } else { N.introSeen(); N.later(); } // 알림을 고른 분에게만 곧바로 안내한다
   if (D.books.length) enter(); else route();
 }
@@ -438,8 +441,10 @@ addEventListener("storage", (e) => { if (e.key === "bh-auth" || e.key === RETURN
 function arrive() {
   const { search, hash, pathname } = location, q = new URLSearchParams(search), back = authReady() && (q.has("state") || /^#.*\bstate=/.test(hash));
   if (q.has("ref")) { const ref = refOf(search, S.code); if (ref && !S.ref) { S.ref = ref; save(); } q.delete("ref"); }
+  const t = q.get("testimony");
+  if (t !== null) { q.delete("testimony"); TM.openLater(t); }
   if (back) for (const k of ["code", "state", "error", "error_description"]) q.delete(k);
-  const clean = `${pathname}${String(q) ? `?${q}` : ""}${back && !hash.startsWith("#/") ? "#/me" : hash}`;
+  const clean = `${pathname}${String(q) ? `?${q}` : ""}${back && !hash.startsWith("#/") ? "#/me" : t !== null && !gated() ? TM.takeOpen() || hash : hash}`;
   if (clean !== pathname + search + hash) history.replaceState(history.state, "", clean);
   resume(false, back && [search, hash]);
 }
@@ -516,11 +521,11 @@ const A = {
     try { (await import("./auth.js")).start(d.p); } catch { toast("로그인 화면을 열지 못했어요. 인터넷 연결을 확인해 주세요"); }
   },
   logout: async () => { (await import("./auth.js")).logout(); setAccount(null); toast("로그아웃했어요"); dismiss(); refresh(); },
-  "account-delete": () => sure("계정을 삭제할까요?", "서버의 이름·이메일과 초대 기록이 지워지고 되돌릴 수 없어요. 이 기기의 기록은 남아요.", "계정 삭제", async () => {
+  "account-delete": () => sure("계정을 삭제할까요?", "서버의 이름·이메일과 초대 기록이 지워지고 되돌릴 수 없어요. 이 기기의 기록은 남아요. 나눈 간증도 남으니, 내리고 싶으시면 계정을 삭제하기 전에 삭제 안내를 먼저 봐 주세요.", "계정 삭제", async () => {
     try { await (await import("./auth.js")).deleteAccount(); setAccount(null); toast("계정을 삭제했어요"); } catch { toast("계정을 삭제하지 못했어요. 잠시 뒤 다시 해 주세요"); }
     dismiss(); refresh();
   }),
-  wipe: () => sure("이 기기의 기록을 지울까요?", "읽은 장, 메모, 형광펜, 기도 기록, 말씀 동행과 레벨이 모두 지워지고 되돌릴 수 없어요. 말씀 알림도 꺼져요. 필요하면 먼저 백업 파일을 만들어 두세요.", "모두 지우기", async () => { await N.turnOff().catch(() => {}); replaceAll(null); localStorage.removeItem("bh1"); location.replace(appUrl()); }),
+  wipe: () => sure("이 기기의 기록을 지울까요?", "읽은 장, 메모, 형광펜, 기도 기록, 말씀 동행과 레벨이 모두 지워지고 되돌릴 수 없어요. 말씀 알림도 꺼져요. 필요하면 먼저 백업 파일을 만들어 두세요.", "모두 지우기", async () => { await N.turnOff().catch(() => {}); replaceAll(null); localStorage.removeItem("bh1"); sessionStorage.removeItem("bh-draft"); location.replace(appUrl()); }),
   "table-b": (d) => {
     const b = +d.b, bk = D.books[b - 1];
     const el = openSheet(`<h2>${bk.n}</h2><p class="fine">읽은 장을 눌러 표시하세요.</p><div class="grid6">${bk.v.map((_, i) => `<button data-k="${b}.${i + 1}" aria-pressed="${!!S.read[`${b}.${i + 1}`]}">${i + 1}</button>`).join("")}</div><a class="btn soft wide" href="#/bible/${b}/1">${bk.n} 읽기</a>`, { label: `${bk.n} 통독표`, onClose: refresh });
@@ -554,6 +559,8 @@ const A = {
     el.disabled = false;
   },
 };
+Object.assign(A, TM.actions);
+TM.init(() => resume(true));
 function saveFile(blob, name) { const u = URL.createObjectURL(blob); Object.assign(document.createElement("a"), { href: u, download: name }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 function drawHymns() { $("#hlist").innerHTML = V.hymnList($("#hq").value, $('#hth [aria-pressed="true"]')?.dataset.t || ""); }
 
@@ -620,7 +627,7 @@ async function boot() {
   await enter();
 }
 async function enter() {
-  const card = location.hash.startsWith("#/ask/"); // 말씀 카드로 바로 들어온 날은 첫 안내를 다음으로 미룬다
+  const card = /^#\/(ask|testimony)\//.test(location.hash); // 말씀 카드나 공유받은 간증으로 바로 들어온 날은 첫 안내를 다음으로 미룬다
   await route();
   N.start().then(() => { if ($("#stage") || $(".sheet")) return; if (N.wantIntro() && !card) introSheet(); else if (/^#?$|^#\/(today|me)/.test(location.hash)) refresh(); });
 }

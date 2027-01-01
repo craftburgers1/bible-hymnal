@@ -10,38 +10,50 @@ export const NO_VOICE = "이 기기 브라우저에서는 음성 읽기를 지�
 const synth = globalThis.speechSynthesis;
 
 // 글을 숨 쉬는 마디로 나눠 차례로 읽는다. 음성 모델은 띄어쓰기를 쉬지 않고 이어 읽으므로 마디 사이에 쉼을 넣어야 알아듣기 쉽다.
-// 문장 끝, 쉼표 뒤, 이어 주는 말끝(-고, -며, -니…) 뒤에서 끊고, 그래도 길면 가운데에 가까운 조사 뒤에서 나눈다. 글자는 바꾸지 않는다.
+// 개역한글에는 문장부호가 거의 없어 어절 끝의 어미를 보고 끊는다. 그래도 길면 가운데에 가까운 조사 뒤에서 나눈다. 글자는 바꾸지 않는다.
 const END = /[.?!…]["'”’)」\]]*$/, COMMA = /[,;:]["'”’)」\]]*$/;
-const LINK = /(고|며|(?<!어머|할머)니|면|매|되|사|(?<!나)라|(?<!하)나|(?<!에|께|로)서|여|[도로이어]다|[이니리]요|가라사대)$/;
-const QUOTE = /^칭?하(시|매|니|고|여|더|였|는|신|라|거|리|되|며)/; // "있으라 하시매", "밤이라 칭하시니라"는 한마디로 붙여 읽는다
+// 말을 잇는 어미와, 끝소리만 같은 말("천사, 열매, 여리고, 앞에서"). 뒤돌아보기 정규식은 오래된 사파리에서 앱 전체를 멈추므로 쓰지 않는다.
+const LINK = /[가-힣](고|며|니|면|매|되|사|라|[으이거자하]나|서|여|[이니리자시]요|는데|[은한인]데|즉|므로|기에|지만|듯이|같이|처럼|밖에|후에|때에|중에|거든|라도|든지|도록|고자)$|(^|\s)가라사대$/;
+const NOUN = /(여리고|창고|경고|과고|충고|어머니|할머니|주머니|사면|지면|수면|자매|열매|새매|천사|제사|용사|군사|바사|학사|감사|아사|후사|수사|여기사|가지사|모압사|나라|올라|사라|스라|브라|에서|께서|로서|게서)$|(^|\s)하나$/;
+const FINAL = /([니지찌더리노로]라|[찌지]어다|[도로]다|[니나]이다|소서|거늘)$/; // 말을 맺는 어미
+const isLink = (x) => FINAL.test(x) || (LINK.test(x) && !NOUN.test(x));
+const QUOTE = /^(칭?하(?!나(?!이)|늘|물|란|갈|루|만|솔)|함이|할찌|있|계시)/; // "있으라 하시매", "밤이라 칭하시니라", "하고 있는"은 한마디로 붙여 읽는다
+// 마디 뒤의 쉼(초). 마디 끝이 무엇으로 끝났는지로 정한다.
+export const restAfter = (part) => (END.test(part) || FINAL.test(part) ? 0.8 : COMMA.test(part) || isLink(part) ? 0.52 : 0.38);
 // 긴 마디를 나누기 좋은 자리일수록 작은 값. 꾸미는 말(-의, -는)이나 목적어 뒤는 피한다.
-const SEAM = [[/(것|자|들|님|희)[은는]$|^이는$/, 0], [/(께서|에서|에게|으로|까지|부터|대로|에|도)$/, 1], [/[와과로]$/, 3], [/(의|는|은|한|할|된|될|신|던|온|그|저|이|각|모든|큰|곧)$/, 20], [/[을를]$/, 12], [/가$/, 5]];
+const SEAM = [[/(것|자|들|님|희)[은는]$|^이는$/, 0], [/(께서|에서|에게|으로|까지|부터|대로|에|[^트]도)$|[펴켜쳐]$/, 1], [/[와과로]$/, 3], [/(의|는|은|한|할|된|될|신|던|온|그|저|이|각|모든|큰|곧|너희|우리|내|네)$/, 20], [/[을를]$/, 12], [/가$/, 5]];
+const adnominal = (w) => /[가-힣]$/.test(w) && [4, 8].includes((w.charCodeAt(w.length - 1) - 0xac00) % 28); // "멘, 아는, 미칠"처럼 ㄴ·ㄹ 받침으로 뒷말을 꾸미는 꼴
 const len = (l) => l.join(" ").length;
 function halve(ws, max) {
   if (len(ws) <= max) return [ws.join(" ")];
   let at = 0, best = Infinity;
   for (let i = 1; i < ws.length; i++) {
     const l = len(ws.slice(0, i)), r = len(ws.slice(i)), w = ws[i - 1];
-    const cost = Math.abs(l - r) / 2 + (LINK.test(w) ? 0 : SEAM.find(([re]) => re.test(w))?.[1] ?? 7) + (Math.min(l, r) < 8 ? 30 : 0) + (QUOTE.test(ws[i]) ? 12 : 0);
+    const cost = Math.abs(l - r) / 2 + (isLink(w) ? 0 : SEAM.find(([re]) => re.test(w))?.[1] ?? (adnominal(w) ? 20 : 9)) + (Math.min(l, r) < 6 ? 30 : 0) + (QUOTE.test(ws[i]) || /^(함께|같은|한|예수)$|^(그리스도|때|것|줄)/.test(ws[i]) ? 12 : 0);
     if (cost < best) { best = cost; at = i; }
   }
   return at ? [...halve(ws.slice(0, at), max), ...halve(ws.slice(at), max)] : [ws.join(" ")];
 }
-export function splitText(text, max = 30) {
+export function splitText(text, max = 24) {
   const ws = text.trim().split(/\s+/).filter(Boolean), out = [];
   let cur = [];
   ws.forEach((w, i) => {
     cur.push(w);
-    const n = len(cur), last = i === ws.length - 1;
-    if (!last && !END.test(w) && !(COMMA.test(w) && n >= 7) && !(LINK.test(w) && n >= 8 && !QUOTE.test(ws[i + 1]))) return; // "떡과, 물과," 같은 짧은 나열은 붙여 둔다
-    if (last && n < 7 && out.length && !END.test(out.at(-1))) cur.unshift(...out.pop().split(" ")); // 마지막에 짧게 남은 말은 앞에 붙인다
+    const last = i === ws.length - 1, comma = COMMA.test(w), ending = comma || (isLink(w) && !QUOTE.test(ws[i + 1]));
+    if (!last && !END.test(w) && !ending) return;
+    // "공허하며", "되니라"처럼 짧은 말은 앞 마디에 붙인다. 앞이 없거나 자리가 없으면 뒷말과 잇는다("떡과, 물과,").
+    if (len(cur) < (comma ? 7 : 6) && !END.test(w)) {
+      const prev = out.at(-1);
+      if (prev && !(END.test(prev) || FINAL.test(prev)) && !/^(보라|어찌하여)$|(처럼|같이)$/.test(w) && !/(되|가라사대)$/.test(prev) && (last || (!comma && prev.length + 1 + len(cur) <= max))) cur.unshift(...out.pop().split(" "));
+      else if (!last) return;
+    }
     out.push(...halve(cur, max)); cur = [];
   });
   return out;
 }
 // 숫자를 한자어로: 119 → 백십구. "3장"을 "세 장", "119편"을 "1열아홉 편"으로 읽는 일을 막는다.
 const sino = (n) => [...String(+n)].map((d, i, a) => { const u = a.length - 1 - i; return d === "0" ? "" : (d === "1" && u ? "" : "영일이삼사오육칠팔구"[d]) + ["", "십", "백", "천"][u]; }).join("") || "영";
-export const spoken = (t) => t.replace(/\d{1,4}(?=\s*[장편절])|(?<![\d.,:])\d{3,4}(?![\d.,:])/g, sino);
+export const spoken = (t) => t.replace(/\d{1,4}(?=\s*[장편절])/g, (n) => sino(n)).replace(/[\d.,:]+/g, (n) => (/^\d{3,4}$/.test(n) ? sino(n) : n));
 // "시편 23:1-3"은 시각이나 비율로 읽히기 쉬워 말로 풀어 읽는다.
 export const sayRef = (s) => s.trim().replace(/^(.+) (\d+):(\d+)(?:-(\d+))?$/, (_, n, c, v, to) => `${n} ${c}${n === "시편" ? "편" : "장"} ${v}절${to ? `에서 ${to}절` : ""}`);
 
@@ -91,7 +103,7 @@ async function speak() {
     return speak();
   }
   if (!s.p) HOOKS[s.id]?.onItem?.(it);
-  const next = () => { if (my !== turn) return; src = null; s.rest = 0.38; if (++s.p >= it.parts.length) { s.i++; s.p = 0; s.rest = 0.95; } speak(); };
+  const next = () => { if (my !== turn) return; src = null; s.rest = restAfter(it.parts[s.p]); if (++s.p >= it.parts.length) { s.i++; s.p = 0; s.rest = 0.95; } speak(); };
   if (s.neural) return voiceOf(s, it, my, next);
   const u = utter = new SpeechSynthesisUtterance(it.parts[s.p]); // 변수에 잡아 두지 않으면 도중에 사라져 끝난 줄을 모른다
   u.voice = voice(); u.lang = "ko-KR"; u.rate = S.set.rate;
@@ -126,7 +138,7 @@ async function voiceOf(s, it, my, next) {
   buf.copyToChannel(pcm, 0);
   src = ctx.createBufferSource();
   src.buffer = buf; src.connect(ctx.destination); src.onended = next;
-  src.start(ctx.currentTime + (s.rest || 0.02)); // 절 사이 0.95초(다음 장 첫 절도), 절 안 마디 사이 0.38초. 막 누른 첫 소리만 바로
+  src.start(ctx.currentTime + (s.rest || 0.02)); // 절 사이 0.95초(다음 장 첫 절도), 절 안은 마디 끝에 따라 0.38~0.8초(restAfter). 막 누른 첫 소리만 바로
   s.rest = 0;
 }
 // 읽는 동안 다음 세 마디를 미리 만든다. 장의 끝이면 다음 장 첫 절까지.

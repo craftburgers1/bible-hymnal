@@ -1,7 +1,7 @@
 // 기록은 이 기기의 localStorage에만 저장한다. 서버 전송 없음.
 const KEY = "bh1";
 const DEFAULTS = {
-  set: { theme: "auto", fs: 19, lh: 1.95, serif: true, gloss: true, hfs: 20, hlh: 1.8, align: "center", rate: 0.85, rateV: 2, voice: "", next: true, engine: "pulip", tone: 1 },
+  set: { theme: "auto", fs: 19, lh: 1.95, serif: true, gloss: true, hfs: 20, hlh: 1.8, align: "center", rate: 0.85, rateV: 2, voice: "", next: true, engine: "pulip", tone: 2, toneV: 1 },
   last: null, hl: {}, bm: {}, memo: {}, read: {}, days: {}, fav: [], plans: {}, seen: false,
   // 습관: 날짜별 기도(m·d·n), 마친 퀴즈, 읽은 잠언 장·시편 편, 최근 읽은 장, 풀던 문제, 기도문에 넣을 이름
   pray: {}, quiz: {}, prov: {}, psalm: {}, recent: [], qz: null, name: "", asked: false,
@@ -21,7 +21,9 @@ export function sanitize(raw) {
   out.set.rateV = 2;
   if (![0.7, 0.85, 1, 1.15].includes(out.set.rate)) out.set.rate = 0.85;
   if (!["pulip", "device"].includes(out.set.engine)) out.set.engine = "pulip";
-  if (![0, 1, 2].includes(out.set.tone)) out.set.tone = 1;
+  // 기본 목소리를 바람으로 바꾸기 전 저장본(toneV 없음)은 한 번 바람으로 옮긴다
+  if (raw.set?.toneV !== 1 || ![0, 1, 2].includes(out.set.tone)) out.set.tone = 2;
+  out.set.toneV = 1;
   out.set.voice = out.set.voice.slice(0, 200);
   if (!["left", "center"].includes(out.set.align)) out.set.align = "center";
   if (isObj(raw.last) && num(raw.last.b) && num(raw.last.c)) out.last = { b: raw.last.b, c: raw.last.c, v: num(raw.last.v) ? raw.last.v : 1 };
@@ -46,9 +48,9 @@ export function sanitize(raw) {
   return out;
 }
 
-let moved = false; // 옛 저장본의 속도를 옮겼으면 바로 남긴다
+let moved = false; // 옛 저장본의 속도나 목소리를 옮겼으면 바로 남긴다
 function load() {
-  try { const raw = JSON.parse(localStorage.getItem(KEY)); moved = isObj(raw?.set) && raw.set.rateV !== 2; return sanitize(raw); } catch { return sanitize(null); }
+  try { const raw = JSON.parse(localStorage.getItem(KEY)); moved = isObj(raw?.set) && (raw.set.rateV !== 2 || raw.set.toneV !== 1); return sanitize(raw); } catch { return sanitize(null); }
 }
 export const S = load();
 let onFail = () => {};

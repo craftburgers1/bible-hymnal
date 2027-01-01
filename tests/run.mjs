@@ -141,7 +141,10 @@ assert.ok(!PU.CACHE.startsWith("bh-") && !/vendor/.test(readFileSync(new URL("..
   const s = await ort.InferenceSession.create(raw[0], { executionProviders: ["wasm"] }), I = (a, d = [1, a.length]) => new ort.Tensor("int64", BigInt64Array.from(a, BigInt), d), F = (v) => new ort.Tensor("float32", Float32Array.of(v), [1]);
   for (const v of [0, 1, 2]) { const { data } = (await s.run({ tokens: I(ids), stress: I(stress), voice: I([v], [1]), speed: F(1), pitch_shift: F(0), pitch_range: F(1) })).audio; assert.ok(data.length > 24000 && data.length < 96000 && data.some((x) => Math.abs(x) > 0.1)); }
 }
-{ const s = sanitize({ set: { engine: "x", tone: 7 } }).set; assert.deepEqual([s.engine, s.tone], ["pulip", 1]); const t = sanitize({ set: { engine: "device", tone: 2 } }).set; assert.deepEqual([t.engine, t.tone], ["device", 2]); }
+{ const s = sanitize({ set: { engine: "x", tone: 7, toneV: 1 } }).set; assert.deepEqual([s.engine, s.tone], ["pulip", 2]); assert.equal(sanitize({ set: { engine: "device" } }).set.engine, "device"); }
+// 목소리: toneV 없는 옛 저장본만 한 번 바람(2)으로 옮기고, 그 뒤 고른 값은 그대로 둔다
+{ const t = (set) => { const s = sanitize(set && { set }).set; assert.equal(s.toneV, 1); return s.tone; }; assert.equal(t(null), 2); for (const tone of [0, 1, 2]) { assert.equal(t({ tone }), 2); assert.equal(t({ tone, toneV: 1 }), tone); assert.equal(t(sanitize({ set: { tone, toneV: 1 } }).set), tone); } assert.deepEqual([sanitize(null).set.rate, sanitize({ set: { rate: 1, rateV: 2, tone: 1 } }).set.rate], [0.85, 1]); }
+{ const { S, replaceAll } = await import("../js/store.js"); replaceAll({ set: { tone: 1, rate: 1.15, rateV: 2 } }); assert.deepEqual([S.set.tone, S.set.toneV, S.set.rate], [2, 1, 1.15]); replaceAll({ set: { tone: 1, toneV: 1 } }); assert.equal(S.set.tone, 1); }
 assert.equal(V.sayRef("빌립보서 4:6-7 "), "빌립보서 4장 6절에서 7절"); assert.equal(V.sayRef("시편 23:1"), "시편 23편 1절");
 assert.deepEqual(V.koVoices([{ lang: "ko-KR" }, { lang: "ko_KR" }, { lang: "en-US" }, { lang: "kok-IN" }, { lang: "ko" }]).length, 3);
 { const g = (set) => { const s = sanitize({ set }).set; return [s.rate, s.voice, s.next]; }; assert.deepEqual(g({ rate: 1.2, voice: "x", next: false }), [1.15, "x", false]); assert.deepEqual(g({ rate: 9, voice: 3, next: "y" }), [0.85, "", true]); assert.deepEqual(g({}), [0.85, "", true]); }

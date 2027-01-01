@@ -30,7 +30,7 @@ export function tickTrial() { // 1초 시계가 부른다
 
 // ── 초대 ──
 export const INVITE_TEXT = "함께 말씀 읽고 기도해요. ‘성경곁에’는 광고 없이 매일 읽어주는 성경·찬송 앱이에요.";
-const loggedIn = () => { try { return !!localStorage.getItem("bh-auth"); } catch { return false; } };
+export const loggedIn = () => { try { return !!localStorage.getItem("bh-auth"); } catch { return false; } };
 export function inviteSheet() {
   const ready = authReady(), both = PLUS.TRIAL_DAYS + PLUS.INVITEE_BONUS_DAYS;
   openSheet(`<h2>친구와 함께 걷기</h2><p class="lead">말씀 안에서 함께 걸을 친구를 초대해 보세요.</p>
@@ -61,6 +61,14 @@ export function levelCard() {
 const G = '<svg viewBox="0 0 256 262" aria-hidden="true"><path fill="#4285f4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"/><path fill="#34a853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"/><path fill="#fbbc05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z"/><path fill="#eb4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"/></svg>';
 const K = '<svg viewBox="2.250 3.375 19.500 17.700" aria-hidden="true"><path d="M12 18.750c-.591 0-1.1697-.0413-1.7317-.1209-.5626.3965-3.813 2.6797-4.1198 2.7225 0 0-.1258.0489-.2328-.0141s-.0876-.2282-.0876-.2282c.0322-.2198.8426-3.0183.992-3.5333-2.7452-1.36-4.5701-3.7686-4.5701-6.5135C2.25 6.8168 6.6152 3.375 12 3.375s9.75 3.4418 9.75 7.6875c0 4.2457-4.3652 7.6875-9.75 7.6875z"/></svg>';
 const KEEP = `<h3>지우는 일은 두 가지로 나뉘어요</h3><dl class="gloss"><dt>이 기기의 기록 지우기</dt><dd>읽은 장, 메모, 형광펜, 기도 기록, 말씀 동행과 레벨을 이 기기에서 지워요. 계정은 그대로예요.</dd><dt>계정 삭제</dt><dd>서버의 이름·이메일과 초대 기록을 지워요. 이 기기의 기록은 그대로 남아요.</dd></dl><button class="btn ghost wide" data-a="wipe">이 기기의 기록 지우기</button>`;
+// 서버에 확인한 계정. null 로그인 전, undefined 확인 중, false 확인하지 못함, { name, email, via } 확인된 계정
+export let account = loggedIn() ? undefined : null;
+export const setAccount = (a) => { account = a; };
+export function loginRow(a = account) {
+  const [t, s] = a ? [`내 계정 · ${a.via} 로그인 중`, [a.name, a.email].filter(Boolean).join(" · ") || "계정 관리 · 로그아웃 · 삭제"]
+    : a === undefined ? ["로그인 확인하는 중…", "잠시만 기다려 주세요"] : a === false ? ["로그인을 확인하지 못했어요", "눌러서 다시 확인하기"] : ["로그인 (선택)", "하지 않아도 모두 쓸 수 있어요"];
+  return `<button class="row" data-a="login-sheet"><span class="grow"><strong>${esc(t)}</strong><small>${esc(s)}</small></span>${icon("user")}</button>`;
+}
 // user: undefined 확인 중, null 로그인 전, { name, email } 서버가 확인한 계정
 export const loginHTML = (user) => user ? `<h2>내 계정</h2><div class="code"><span><small>${esc(user.via)} 계정</small><b class="who">${esc(user.name || user.email || "이름 없음")}</b>${user.name && user.email ? `<small>${esc(user.email)}</small>` : ""}</span><button class="lbtn" data-a="logout">로그아웃</button></div>
   <p class="fine">기록은 지금처럼 이 기기에 저장돼요. 서버에는 이름·이메일과 초대 확인에 필요한 것만 있어요.</p>${KEEP}<button class="btn ghost wide" data-a="account-delete">계정 삭제</button>`

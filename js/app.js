@@ -268,7 +268,7 @@ function settingsSheet() {
   <h3>화면</h3>${seg("theme", [["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]], "wide")}
   <h3>말씀 카드 배경</h3>${M.themePicker()}
   <h3>알림</h3><div class="list">${N.row()}</div>
-  <h3>함께</h3><div class="list"><button class="row" data-a="invite-sheet"><span class="grow"><strong>친구 초대하기</strong><small>말씀 나누기</small></span>${icon("gift")}</button><button class="row" data-a="login-sheet"><span class="grow"><strong>로그인 (선택)</strong><small>하지 않아도 모두 쓸 수 있어요</small></span>${icon("user")}</button></div>`, { label: "설정", onClose: () => { if (T.playing("preview")) T.stop(); if (location.hash === "#/me") refresh(); } });
+  <h3>함께</h3><div class="list"><button class="row" data-a="invite-sheet"><span class="grow"><strong>친구 초대하기</strong><small>말씀 나누기</small></span>${icon("gift")}</button>${M.loginRow()}</div>`, { label: "설정", onClose: () => { if (T.playing("preview")) T.stop(); if (location.hash === "#/me") refresh(); } });
   const vo = $("#vo", el), vn = $("#vn", el), box = $("#vfile", el), pv = $(".preview", el);
   const voices = async () => {
     const own = s.engine === "pulip";
@@ -353,29 +353,59 @@ function pushChanged() { save(); repaintPush(); N.sync().catch(() => toast("바�
 
 // ── 로그인 ──
 async function loginSheet() {
-  if (!authReady()) return void openSheet(M.loginHTML(null), { label: "로그인" });
-  const el = openSheet(M.loginHTML(undefined), { label: "로그인" }), box = $(".sheet-in", el);
-  try { box.innerHTML = M.loginHTML(await (await import("./auth.js")).profile()); } catch { box.innerHTML = M.loginHTML(null); toast("지금은 로그인을 확인할 수 없어요. 인터넷 연결을 확인해 주세요"); }
+  openSheet(`<div id="acct">${M.loginHTML(M.account || (M.account === null ? null : undefined))}</div>`, { label: "로그인" });
+  if (M.account || M.account === null) return;
+  await resume(true);
+  if (M.account === false) toast("지금은 로그인을 확인할 수 없어요. 인터넷 연결을 확인해 주세요");
 }
-async function syncMember(auth) { // 서버가 확인한 보너스만 받아 온다
-  const code = await auth.sync({ code: M.myCode(), ref: S.ref });
-  if (code) { S.code = code; S.ref = ""; save(); } // 초대 확인은 서버가 끝냈다
-  refresh();
+// 확인한 결과를 기억하고, 열려 있는 로그인 줄과 창만 다시 그린다
+function setAccount(a) {
+  M.setAccount(a);
+  if (a !== undefined && $("#acct")) $("#acct").innerHTML = M.loginHTML(a || null);
+  $$('.row[data-a="login-sheet"]').forEach((e) => { e.outerHTML = M.loginRow(); });
 }
+// 카카오에서 돌아온 값은 auth-kakao.html이 맡겨 둔다. 꺼내는 즉시 지우고, 5분이 지난 것은 빈 값으로 넘겨 거절되게 한다
+const RETURN = "bh-auth-return";
+function takeReturn() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RETURN));
+    localStorage.removeItem(RETURN);
+    return r && [Date.now() - r.at < 3e5 ? String(r.q) : "", ""];
+  } catch { return null; }
+}
+// 로그인 상태를 서버와 맞춘다. 앱을 열 때, 그리고 다른 창에서 로그인하고 이 창으로 돌아왔을 때 부른다.
+let settling;
+const resume = (check, back) => settling ||= settle(check, back).finally(() => { settling = null; });
+async function settle(check, back) {
+  if (!authReady() || (document.hidden && !back)) return; // 뒤에 가려진 창이 먼저 꺼내 쓰면 보고 있는 창의 로그인이 끊긴다
+  const kept = takeReturn(); back ||= kept;
+  if (!back && !check && M.loggedIn() === !!M.account) return; // 바뀐 것이 없으면 로그인 코드를 부르지 않는다
+  let auth;
+  try {
+    auth = await import("./auth.js");
+    if (back) { setAccount(undefined); await auth.finish(...back); toast(kept && !auth.startedHere() ? "로그인했어요. 쓰시던 앱으로 돌아가셔도 이어져요" : "로그인했어요"); }
+  } catch (e) { if (back) toast(e.message === "cancel" ? "로그인을 그만두었어요" : "로그인하지 못했어요. 잠시 뒤 다시 해 주세요"); }
+  if (!auth) return setAccount(M.loggedIn() ? false : null);
+  if (!M.loggedIn()) { auth.logout(); setAccount(null); return refresh(); }
+  try { setAccount(await auth.profile()); } catch { return setAccount(false); }
+  if (!M.account) return refresh();
+  try { // 서버가 확인한 보너스만 받아 온다
+    const code = await auth.sync({ code: M.myCode(), ref: S.ref });
+    if (code) { S.code = code; S.ref = ""; save(); } // 초대 확인은 서버가 끝냈다
+    await refresh();
+  } catch { /* 보너스는 다음에 열 때 다시 받는다. 로그인은 되어 있다 */ }
+}
+document.addEventListener("visibilitychange", () => resume());
+addEventListener("pageshow", () => resume());
+addEventListener("storage", (e) => { if (e.key === "bh-auth" || e.key === RETURN) resume(); });
 // 초대 링크(?ref=)나 로그인 화면에서 돌아온 주소를 처리하고, 주소창은 깨끗이 되돌린다
-async function arrive() {
+function arrive() {
   const { search, hash, pathname } = location, q = new URLSearchParams(search), back = authReady() && (q.has("state") || /^#.*\bstate=/.test(hash));
   if (q.has("ref")) { const ref = refOf(search, S.code); if (ref && !S.ref) { S.ref = ref; save(); } q.delete("ref"); }
   if (back) for (const k of ["code", "state", "error", "error_description"]) q.delete(k);
   const clean = `${pathname}${String(q) ? `?${q}` : ""}${back && !hash.startsWith("#/") ? "#/me" : hash}`;
   if (clean !== pathname + search + hash) history.replaceState(history.state, "", clean);
-  if (!authReady()) return;
-  try {
-    if (!back && !localStorage.getItem("bh-auth")) return; // 로그인한 적이 없으면 로그인 코드를 부르지 않는다
-    const auth = await import("./auth.js");
-    if (back) { await auth.finish(search, hash); toast("로그인했어요"); }
-    if (auth.saved()) await syncMember(auth);
-  } catch (e) { if (back) toast(e.message === "cancel" ? "로그인을 그만두었어요" : "로그인하지 못했어요. 잠시 뒤 다시 해 주세요"); }
+  resume(false, back && [search, hash]);
 }
 
 function markRead(k, on = true) { if (on) { S.read[k] = dayKey(); markDay(); } else delete S.read[k]; }
@@ -446,9 +476,9 @@ const A = {
     if (!authReady()) return toast("로그인 준비 중이에요. 지금도 모든 기능을 그대로 쓸 수 있어요");
     try { (await import("./auth.js")).start(d.p); } catch { toast("로그인 화면을 열지 못했어요. 인터넷 연결을 확인해 주세요"); }
   },
-  logout: async () => { (await import("./auth.js")).logout(); toast("로그아웃했어요"); dismiss(); refresh(); },
+  logout: async () => { (await import("./auth.js")).logout(); setAccount(null); toast("로그아웃했어요"); dismiss(); refresh(); },
   "account-delete": () => sure("계정을 삭제할까요?", "서버의 이름·이메일과 초대 기록이 지워지고 되돌릴 수 없어요. 이 기기의 기록은 남아요.", "계정 삭제", async () => {
-    try { await (await import("./auth.js")).deleteAccount(); toast("계정을 삭제했어요"); } catch { toast("계정을 삭제하지 못했어요. 잠시 뒤 다시 해 주세요"); }
+    try { await (await import("./auth.js")).deleteAccount(); setAccount(null); toast("계정을 삭제했어요"); } catch { toast("계정을 삭제하지 못했어요. 잠시 뒤 다시 해 주세요"); }
     dismiss(); refresh();
   }),
   wipe: () => sure("이 기기의 기록을 지울까요?", "읽은 장, 메모, 형광펜, 기도 기록, 말씀 동행과 레벨이 모두 지워지고 되돌릴 수 없어요. 말씀 알림도 꺼져요. 필요하면 먼저 백업 파일을 만들어 두세요.", "모두 지우기", async () => { await N.turnOff().catch(() => {}); replaceAll(null); localStorage.removeItem("bh1"); location.replace(appUrl()); }),

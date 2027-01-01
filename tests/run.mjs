@@ -142,7 +142,14 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   const f = readFileSync(new URL("../functions/index.js", import.meta.url), "utf8"), html = readFileSync(new URL("../index.html", import.meta.url), "utf8"), sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.equal(FC.authReady(), true);
   assert.equal(html.match(/connect-src[^;]*/)[0], `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://${FC.FUNCTIONS_REGION}-${FC.FIREBASE.projectId}.cloudfunctions.net`);
-  const back = readFileSync(new URL("../auth-kakao.html", import.meta.url), "utf8"); assert.ok(back.includes('location.replace("./" + location.search)') && f.includes('"https://biblebyme.com/auth-kakao.html"') && !f.includes("APP_URL")); assert.ok(!sw.match(/SHELL = (\[.*?\])/)[1].includes("auth-kakao") && sw.includes(String.raw`/\/(auth-kakao|privacy|account-delete)(\.html)?$/.test(u.pathname)) return`)); assert.ok(!/functions\/|firestore/.test(sw));
+  const back = readFileSync(new URL("../auth-kakao.html", import.meta.url), "utf8"); { // 돌아온 값을 맡기고 #/me로 연다. 저장소가 막혀 있으면 주소로 넘긴다
+    const run = (search, blocked) => { const kept = {}; let to; new Function("location", "localStorage", back.match(/<script>([^]*)<\/script>/)[1])({ search, replace: (u) => { to = u; } }, { setItem: (k, v) => { if (blocked) throw 1; kept[k] = JSON.parse(v); } }); return [to, kept["bh-auth-return"]?.q]; };
+    assert.deepEqual([run("?code=a&state=b"), run("?code=a&state=b", true), run("")], [["./#/me", "?code=a&state=b"], ["./?code=a&state=b", undefined], ["./#/me", undefined]]);
+    const { loginRow, setAccount } = await import("../js/member.js"); // 로그인 줄은 서버가 확인한 계정만 "로그인 중"으로 쓴다
+    for (const [a, t, s] of [[null, "로그인 (선택)", "하지 않아도"], [false, "확인하지 못했어요", "다시 확인"], [{ via: "카카오", name: "<b>", email: "a@b.c" }, "내 계정 · 카카오 로그인 중", "&#60;b&#62; · a@b.c"], [{ via: "Google", name: "", email: "" }, "내 계정 · Google 로그인 중", "계정 관리 · 로그아웃 · 삭제"]]) { const h = loginRow(a); assert.ok(h.includes(t) && h.includes(s) && (a ? true : !h.includes("로그인 중")), h); }
+    setAccount(undefined); assert.ok(loginRow().includes("로그인 확인하는 중…")); setAccount(null); assert.ok(loginRow().includes("로그인 (선택)"));
+  }
+  assert.ok( f.includes('"https://biblebyme.com/auth-kakao.html"') && !f.includes("APP_URL")); assert.ok(!sw.match(/SHELL = (\[.*?\])/)[1].includes("auth-kakao") && sw.includes(String.raw`/\/(auth-kakao|privacy|account-delete)(\.html)?$/.test(u.pathname)) return`)); assert.ok(!/functions\/|firestore/.test(sw));
   assert.ok(f.includes(`INVITE_DAYS = ${PLUS.INVITE_DAYS}, INVITEE_BONUS_DAYS = ${PLUS.INVITEE_BONUS_DAYS}`) && f.includes(`CODE = ${G.CODE}`) && f.includes('defineSecret("KAKAO_CLIENT_SECRET")') && !/KAKAO_CLIENT_SECRET\s*[:=]\s*["'`]/.test(f));
 }
 // ── 이름과 주소 ──

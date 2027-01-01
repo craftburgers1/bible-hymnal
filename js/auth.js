@@ -9,7 +9,6 @@ const ID = "https://identitytoolkit.googleapis.com/v1/accounts";
 const kakaoBack = () => `${appUrl()}auth-kakao.html`; // 카카오에 등록한 주소. 받은 값을 앱으로 넘긴다
 const rand = () => [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, "0")).join("");
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-export const saved = () => !!read(KEY)?.r;
 export function logout() { localStorage.removeItem(KEY); idToken = null; granted.events = []; granted.invites = 0; }
 
 async function post(url, body, token) {
@@ -22,10 +21,12 @@ async function post(url, body, token) {
 export function start(provider) {
   const s = rand(), n = rand(), back = { response_type: "code", redirect_uri: appUrl(), state: s };
   localStorage.setItem(GO, JSON.stringify({ s, n, p: provider, at: Date.now() }));
+  if (provider === "kakao") try { sessionStorage.setItem(GO, "1"); } catch { /* 안내 문구에만 쓴다 */ }
   location.assign(provider === "google"
     ? `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ ...back, client_id: GOOGLE_CLIENT_ID, response_type: "id_token", scope: "openid email profile", nonce: n, prompt: "select_account" })}`
     : `https://kauth.kakao.com/oauth/authorize?${new URLSearchParams({ ...back, client_id: KAKAO_REST_KEY, redirect_uri: kakaoBack() })}`);
 }
+export const startedHere = () => { try { return !!sessionStorage.getItem(GO); } catch { return true; } }; // 로그인을 누른 바로 그 창인지
 // 로그인 화면에서 돌아온 주소를 마무리한다. 우리가 시작한 로그인(state)이 아니면 받지 않는다.
 export async function finish(search, hash) {
   const go = read(GO), q = new URLSearchParams(search), h = new URLSearchParams(hash.replace(/^#/, ""));
@@ -55,7 +56,9 @@ async function token() {
 export async function profile() {
   const t = await token();
   if (!t) return null;
-  const u = (await post(`${ID}:lookup?key=${FIREBASE.apiKey}`, { idToken: t })).users?.[0];
+  let u;
+  try { u = (await post(`${ID}:lookup?key=${FIREBASE.apiKey}`, { idToken: t })).users?.[0]; } catch (e) { if (!/USER_NOT_FOUND|USER_DISABLED|INVALID_ID_TOKEN|TOKEN_EXPIRED/.test(e.message)) throw e; }
+  if (!u) logout(); // 지워졌거나 만료된 계정
   return u ? { name: u.displayName || "", email: u.email || "", via: u.localId.startsWith("kakao_") ? "카카오" : "Google" } : null;
 }
 // 초대를 확인받고, 서버에 쌓인 보너스를 받아 온다. 돌려주는 값은 서버가 정한 내 초대 코드

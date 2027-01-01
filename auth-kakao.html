@@ -7,5 +7,11 @@
 <title>성경곁에</title>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#faf7f2;color:#6b6259;font:16px/1.6 sans-serif">
 <p>로그인을 마무리하는 중…</p>
-<!-- 카카오에서 돌아오는 주소. 받은 code와 state를 앱으로 그대로 넘기기만 한다. 확인은 js/auth.js와 서버가 한다. -->
-<script>location.replace("./" + location.search);</script>
+<!-- 카카오에서 돌아오는 주소. 받은 code와 state를 한 번 쓸 값으로 맡겨 두고 앱을 연다.
+     다른 창으로 돌아와도 앱이 이어받는다(js/app.js의 resume). 확인은 js/auth.js와 서버가 한다. -->
+<!-- 저장소를 쓸 수 없으면 주소로 넘긴다. -->
+<script>
+var to = "./#/me";
+if (location.search) try { localStorage.setItem("bh-auth-return", JSON.stringify({ q: location.search, at: Date.now() })); } catch (e) { to = "./" + location.search; }
+location.replace(to);
+</script>

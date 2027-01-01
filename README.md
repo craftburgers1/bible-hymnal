@@ -72,7 +72,7 @@ node tests/run.mjs           # 본문 해시와 핵심 로직 점검
 | 로그인 | 돌아오는 주소(콘솔에 똑같이 등록) |
 |---|---|
 | Google | `https://biblebyme.com/` |
-| 카카오 | `https://biblebyme.com/auth-kakao.html` (받은 값을 앱으로 넘기는 쪽지 한 장. 선캐시와 서비스워커에서 제외) |
+| 카카오 | `https://biblebyme.com/auth-kakao.html` (받은 값을 `bh-auth-return`에 한 번 쓸 값으로 맡기고 앱을 엶. 다른 창으로 돌아와도 앱이 이어받음. 선캐시와 서비스워커에서 제외) |
 
 - 서버를 고치면 다시 배포합니다: `cd functions && npm install`, `firebase deploy --only functions:bible-hymnal,firestore --project <프로젝트 ID>`
 - `functions/.env`(커밋되지 않음): `KAKAO_REST_KEY`, `GOOGLE_CLIENT_ID`. 앱 주소가 바뀌면 `APP_ORIGIN`, `KAKAO_REDIRECT_URI`와 두 콘솔의 등록 주소도 바꿉니다.

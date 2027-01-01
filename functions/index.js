@@ -1,4 +1,4 @@
-// 로그인과 초대를 확인하는 서버 초안. 아직 배포하지 않았다. 켜는 방법은 README에 있다.
+// 로그인과 초대를 확인하는 서버. 고치면 다시 배포해야 반영된다(README의 "로그인").
 // 비밀값은 Secret Manager 이름으로만 쓴다. 이 파일에 값을 적지 않는다.
 import { onRequest } from "firebase-functions/v2/https";
 import { defineSecret, defineString } from "firebase-functions/params";
@@ -12,7 +12,7 @@ const KAKAO_CLIENT_SECRET = defineSecret("KAKAO_CLIENT_SECRET");
 const KAKAO_REST_KEY = defineString("KAKAO_REST_KEY");
 const GOOGLE_CLIENT_ID = defineString("GOOGLE_CLIENT_ID");
 const APP_ORIGIN = defineString("APP_ORIGIN", { default: "https://craftburgers1.github.io" });
-const APP_URL = defineString("APP_URL", { default: "https://craftburgers1.github.io/bible-hymnal/" });
+const KAKAO_REDIRECT_URI = defineString("KAKAO_REDIRECT_URI", { default: "https://craftburgers1.github.io/bible-hymnal/auth-kakao.html" });
 
 // 보상 일수. js/plus.js와 같아야 하며 시험(tests/run.mjs)이 확인한다.
 const INVITE_DAYS = 3, INVITEE_BONUS_DAYS = 3;
@@ -45,7 +45,7 @@ async function google({ idToken, nonce }) {
   return { uid: `google_${t.sub}`, name: t.name || "", email: t.email_verified ? t.email : "" };
 }
 async function kakao({ code, redirectUri }) {
-  if (typeof code !== "string" || redirectUri !== APP_URL.value()) throw fail(400, "token");
+  if (typeof code !== "string" || redirectUri !== KAKAO_REDIRECT_URI.value()) throw fail(400, "token");
   const r = await fetch("https://kauth.kakao.com/oauth/token", { method: "POST", body: new URLSearchParams({ grant_type: "authorization_code", client_id: KAKAO_REST_KEY.value(), client_secret: KAKAO_CLIENT_SECRET.value(), redirect_uri: redirectUri, code }) });
   if (!r.ok) throw fail(401, "token");
   const { access_token } = await r.json();

@@ -6,6 +6,7 @@ import { CODE } from "./growth.js";
 
 const KEY = "bh-auth", GO = "bh-auth-go", FN = `https://${FUNCTIONS_REGION}-${FIREBASE.projectId}.cloudfunctions.net`;
 const ID = "https://identitytoolkit.googleapis.com/v1/accounts";
+const kakaoBack = () => `${appUrl()}auth-kakao.html`; // 카카오에 등록한 주소. 받은 값을 앱으로 넘긴다
 const rand = () => [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, "0")).join("");
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 export const saved = () => !!read(KEY)?.r;
@@ -23,7 +24,7 @@ export function start(provider) {
   localStorage.setItem(GO, JSON.stringify({ s, n, p: provider, at: Date.now() }));
   location.assign(provider === "google"
     ? `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ ...back, client_id: GOOGLE_CLIENT_ID, response_type: "id_token", scope: "openid email profile", nonce: n, prompt: "select_account" })}`
-    : `https://kauth.kakao.com/oauth/authorize?${new URLSearchParams({ ...back, client_id: KAKAO_REST_KEY })}`);
+    : `https://kauth.kakao.com/oauth/authorize?${new URLSearchParams({ ...back, client_id: KAKAO_REST_KEY, redirect_uri: kakaoBack() })}`);
 }
 // 로그인 화면에서 돌아온 주소를 마무리한다. 우리가 시작한 로그인(state)이 아니면 받지 않는다.
 export async function finish(search, hash) {
@@ -31,7 +32,7 @@ export async function finish(search, hash) {
   localStorage.removeItem(GO);
   if (q.get("error") || h.get("error")) throw new Error("cancel");
   if (!go || Date.now() - go.at > 6e5 || (q.get("state") || h.get("state")) !== go.s) throw new Error("state");
-  const { token } = await post(`${FN}/snsAuth`, go.p === "google" ? { provider: "google", idToken: h.get("id_token"), nonce: go.n } : { provider: "kakao", code: q.get("code"), redirectUri: appUrl() });
+  const { token } = await post(`${FN}/snsAuth`, go.p === "google" ? { provider: "google", idToken: h.get("id_token"), nonce: go.n } : { provider: "kakao", code: q.get("code"), redirectUri: kakaoBack() });
   const a = await post(`${ID}:signInWithCustomToken?key=${FIREBASE.apiKey}`, { token, returnSecureToken: true });
   localStorage.setItem(KEY, JSON.stringify({ r: a.refreshToken }));
   idToken = { t: a.idToken, until: Date.now() + (a.expiresIn - 60) * 1000 };

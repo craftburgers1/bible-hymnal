@@ -136,9 +136,11 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   const s = sanitize({ set: { bg: "x" }, trial: { start: "1" }, bonus: { 7: t0, 8: t0, 30: Date.now() + 9e9 }, heard: { "2027-01-01": 1, x: 1 }, code: "ABC2345", ref: "ABC2345" });
   assert.deepEqual([s.set.bg, s.trial, s.bonus, s.heard, s.code, s.ref], ["dawn", null, { 7: t0 }, { "2027-01-01": 1 }, "ABC2345", ""]);
   assert.deepEqual(sanitize(null).trial, null); assert.equal(sanitize({ ref: "abc<" }).ref, "");
-  // 로그인은 꺼져 있고, 서버 초안의 보상 값은 앱과 같으며, 비밀값과 선캐시 규칙을 지킨다
+  // 로그인 설정이 모두 차 있고, CSP는 세 주소만 열며, 서버의 보상 값은 앱과 같으며, 비밀값과 선캐시 규칙을 지킨다
   const f = readFileSync(new URL("../functions/index.js", import.meta.url), "utf8"), html = readFileSync(new URL("../index.html", import.meta.url), "utf8"), sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(FC.AUTH_ENABLED, false); assert.equal(FC.authReady(), false); assert.ok(!/connect-src|https:\/\/[^"]*google/.test(html)); assert.ok(!/functions\/|firestore/.test(sw));
+  assert.equal(FC.authReady(), true);
+  assert.equal(html.match(/connect-src[^;]*/)[0], `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://${FC.FUNCTIONS_REGION}-${FC.FIREBASE.projectId}.cloudfunctions.net`);
+  const back = readFileSync(new URL("../auth-kakao.html", import.meta.url), "utf8"); assert.ok(back.includes('location.replace("./" + location.search)') && f.includes('/bible-hymnal/auth-kakao.html"') && !f.includes("APP_URL")); assert.ok(!sw.match(/SHELL = (\[.*?\])/)[1].includes("auth-kakao") && sw.includes('endsWith("/auth-kakao.html")) return')); assert.ok(!/functions\/|firestore/.test(sw));
   assert.ok(f.includes(`INVITE_DAYS = ${PLUS.INVITE_DAYS}, INVITEE_BONUS_DAYS = ${PLUS.INVITEE_BONUS_DAYS}`) && f.includes(`CODE = ${G.CODE}`) && f.includes('defineSecret("KAKAO_CLIENT_SECRET")') && !/KAKAO_CLIENT_SECRET\s*[:=]\s*["'`]/.test(f));
 }
 // 새 기록도 모양이 맞는 것만

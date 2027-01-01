@@ -1,5 +1,5 @@
 // tools/build_app.py 가 만드는 파일. 직접 고치지 말 것.
-const V = "bh-81de85cc5a", DATA = "bh-data", SHELL = ["./", "manifest.webmanifest", "css/app.css", "js/app.js", "js/ask.js", "js/auth.js", "js/card.js", "js/daily.js", "js/data.js", "js/firebase-config.js", "js/growth.js", "js/habit.js", "js/member.js", "js/plans.js", "js/plus.js", "js/pulip-worker.js", "js/pulip.js", "js/stage.js", "js/store.js", "js/theme.js", "js/tts.js", "js/ui.js", "js/views.js", "js/worship.js", "fonts/bh-serif.woff2", "icons/icon.svg", "icons/icon-192.png", "icons/stage-bg.webp", "icons/stage-glass-bg.webp", "icons/stage-glass-pray.webp", "icons/stage-night-bg.webp", "icons/stage-night-hill.webp", "icons/stage-night-pray.webp", "icons/stage-olive.webp", "icons/stage-pray.webp", "data/books.json", "data/hymns.json", "data/topics.json", "data/curated.json", "data/glossary.json", "data/devotional.json", "data/wisdom.json", "data/quiz.json"];
+const V = "bh-cb71ade36d", DATA = "bh-data", SHELL = ["./", "manifest.webmanifest", "css/app.css", "js/app.js", "js/ask.js", "js/auth.js", "js/card.js", "js/daily.js", "js/data.js", "js/firebase-config.js", "js/growth.js", "js/habit.js", "js/member.js", "js/plans.js", "js/plus.js", "js/pulip-worker.js", "js/pulip.js", "js/stage.js", "js/store.js", "js/theme.js", "js/tts.js", "js/ui.js", "js/views.js", "js/worship.js", "fonts/bh-serif.woff2", "icons/icon.svg", "icons/icon-192.png", "icons/stage-bg.webp", "icons/stage-glass-bg.webp", "icons/stage-glass-pray.webp", "icons/stage-night-bg.webp", "icons/stage-night-hill.webp", "icons/stage-night-pray.webp", "icons/stage-olive.webp", "icons/stage-pray.webp", "data/books.json", "data/hymns.json", "data/topics.json", "data/curated.json", "data/glossary.json", "data/devotional.json", "data/wisdom.json", "data/quiz.json"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 // 본문 데이터(DATA)는 버전이 바뀌어도 남긴다. 본문은 변하지 않기 때문이다.
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("bh-") && k !== V && k !== DATA).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
@@ -16,6 +16,7 @@ self.addEventListener("fetch", (e) => {
     }));
     return;
   }
+  if (u.pathname.endsWith("/auth-kakao.html")) return; // 카카오에서 돌아오는 주소는 그대로 연다
   // 읽어주기 파일(9.6MB)은 미리 담지 않는다. js/pulip-worker.js가 따로 저장한 것이 있으면 꺼내 준다.
   if (/\/vendor\//.test(u.pathname)) { e.respondWith(caches.match(e.request.url).then((hit) => hit || fetch(e.request))); return; }
   e.respondWith(caches.open(V).then(async (c) => (await c.match(e.request.mode === "navigate" ? "./" : e.request, { ignoreSearch: true })) || fetch(e.request)));

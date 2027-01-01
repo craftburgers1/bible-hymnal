@@ -356,6 +356,7 @@ async function arrive() {
   if (clean !== pathname + search + hash) history.replaceState(history.state, "", clean);
   if (!authReady()) return;
   try {
+    if (!back && !localStorage.getItem("bh-auth")) return; // 로그인한 적이 없으면 로그인 코드를 부르지 않는다
     const auth = await import("./auth.js");
     if (back) { await auth.finish(search, hash); toast("로그인했어요"); }
     if (auth.saved()) await syncMember(auth);

@@ -39,15 +39,18 @@ export async function finish(search, hash) {
   idToken = { t: a.idToken, until: Date.now() + (a.expiresIn - 60) * 1000 };
 }
 
+const DEAD = /USER_NOT_FOUND|USER_DISABLED|TOKEN_EXPIRED|INVALID_ID_TOKEN|INVALID_REFRESH_TOKEN/; // 만료되었거나 지워진 계정
 let idToken = null;
 async function token() {
   if (idToken?.until > Date.now()) return idToken.t;
   const r = read(KEY)?.r;
   if (!r) return null;
   const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE.apiKey}`, { method: "POST", body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: r }) });
-  if (res.status === 400 || res.status === 403) { logout(); return null; } // 만료되었거나 지워진 계정
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const j = await res.json();
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (!DEAD.test(j.error?.message)) throw new Error(`HTTP ${res.status}`); // API 키나 서버 문제로는 로그아웃시키지 않는다
+    logout(); return null;
+  }
   localStorage.setItem(KEY, JSON.stringify({ r: j.refresh_token }));
   idToken = { t: j.id_token, until: Date.now() + (j.expires_in - 60) * 1000 };
   return idToken.t;
@@ -55,9 +58,9 @@ async function token() {
 // 서버가 확인한 계정만 돌려준다. 로그인 전이면 null
 export async function profile() {
   const t = await token();
-  if (!t) return null;
+  if (!t) { logout(); return null; }
   let u;
-  try { u = (await post(`${ID}:lookup?key=${FIREBASE.apiKey}`, { idToken: t })).users?.[0]; } catch (e) { if (!/USER_NOT_FOUND|USER_DISABLED|INVALID_ID_TOKEN|TOKEN_EXPIRED/.test(e.message)) throw e; }
+  try { u = (await post(`${ID}:lookup?key=${FIREBASE.apiKey}`, { idToken: t })).users?.[0]; } catch (e) { if (!DEAD.test(e.message)) throw e; }
   if (!u) logout(); // 지워졌거나 만료된 계정
   return u ? { name: u.displayName || "", email: u.email || "", via: u.localId.startsWith("kakao_") ? "카카오" : "Google" } : null;
 }

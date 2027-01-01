@@ -146,8 +146,8 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
     const run = (search, blocked) => { const kept = {}; let to; new Function("location", "localStorage", back.match(/<script>([^]*)<\/script>/)[1])({ search, replace: (u) => { to = u; } }, { setItem: (k, v) => { if (blocked) throw 1; kept[k] = JSON.parse(v); } }); return [to, kept["bh-auth-return"]?.q]; };
     assert.deepEqual([run("?code=a&state=b"), run("?code=a&state=b", true), run("")], [["./#/me", "?code=a&state=b"], ["./?code=a&state=b", undefined], ["./#/me", undefined]]);
     const { loginRow, setAccount } = await import("../js/member.js"); // 로그인 줄은 서버가 확인한 계정만 "로그인 중"으로 쓴다
-    for (const [a, t, s] of [[null, "로그인 (선택)", "하지 않아도"], [false, "확인하지 못했어요", "다시 확인"], [{ via: "카카오", name: "<b>", email: "a@b.c" }, "내 계정 · 카카오 로그인 중", "&#60;b&#62; · a@b.c"], [{ via: "Google", name: "", email: "" }, "내 계정 · Google 로그인 중", "계정 관리 · 로그아웃 · 삭제"]]) { const h = loginRow(a); assert.ok(h.includes(t) && h.includes(s) && (a ? true : !h.includes("로그인 중")), h); }
-    setAccount(undefined); assert.ok(loginRow().includes("로그인 확인하는 중…")); setAccount(null); assert.ok(loginRow().includes("로그인 (선택)"));
+    for (const [a, t, s] of [[null, "<strong>로그인</strong>", "약관에 동의하고 시작해 주세요"], [false, "확인하지 못했어요", "다시 확인"], [{ via: "카카오", name: "<b>", email: "a@b.c" }, "내 계정 · 카카오 로그인 중", "&#60;b&#62; · a@b.c"], [{ via: "Google", name: "", email: "" }, "내 계정 · Google 로그인 중", "계정 관리 · 로그아웃 · 삭제"]]) { const h = loginRow(a); assert.ok(h.includes(t) && h.includes(s) && (a ? true : !h.includes("로그인 중")), h); }
+    setAccount(undefined); assert.ok(loginRow().includes("로그인 확인하는 중…")); setAccount(null); assert.ok(loginRow().includes("약관에 동의하고"));
   }
   assert.ok( f.includes('"https://biblebyme.com/auth-kakao.html"') && !f.includes("APP_URL")); assert.ok(!sw.match(/SHELL = (\[.*?\])/)[1].includes("auth-kakao") && sw.includes(String.raw`/\/(auth-kakao|privacy|account-delete)(\.html)?$/.test(u.pathname)) return`)); assert.ok(!/functions\/|firestore/.test(sw));
   assert.ok(f.includes(`INVITE_DAYS = ${PLUS.INVITE_DAYS}, INVITEE_BONUS_DAYS = ${PLUS.INVITEE_BONUS_DAYS}`) && f.includes(`CODE = ${G.CODE}`) && f.includes('defineSecret("KAKAO_CLIENT_SECRET")') && !/KAKAO_CLIENT_SECRET\s*[:=]\s*["'`]/.test(f));
@@ -157,11 +157,24 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   const rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8"), T = "성경곁에 - 매일 읽어주는 성경", m = JSON.parse(rd("manifest.webmanifest")), html = rd("index.html"), f = rd("functions/index.js");
   assert.deepEqual([m.name, m.short_name, m.id, m.start_url, m.scope], [T, "성경곁에", "/", "/", "/"]); assert.ok(m.shortcuts.every((s) => s.url.startsWith("/#/")) && m.icons.every((i) => i.src.startsWith("/icons/")));
   assert.ok(html.includes(`<title>${T}</title>`) && html.includes('og:url" content="https://biblebyme.com/"') && html.includes('og:image" content="https://biblebyme.com/icons/og.png"') && html.includes('apple-mobile-web-app-title" content="성경곁에"')); assert.equal(rd("CNAME"), "biblebyme.com\n");
-  const pages = ["privacy.html", "account-delete.html"], ui = ["index.html", "manifest.webmanifest", "auth-kakao.html", "sw.js", ...pages, ...readdirSync(new URL("../js", import.meta.url)).map((n) => `js/${n}`)];
+  const pages = ["terms.html", "privacy.html", "account-delete.html"], ui = ["index.html", "manifest.webmanifest", "auth-kakao.html", "sw.js", ...pages, ...readdirSync(new URL("../js", import.meta.url)).map((n) => `js/${n}`)];
   for (const p of [...ui, "README.md", "functions/push.js", "functions/index.js", "tools/build_app.py"]) assert.ok(!rd(p).includes("말씀과" + " 찬송"), p); for (const p of ui) assert.ok(!/craftburgers/i.test(rd(p)), p);
   for (const p of pages) assert.ok(rd(p).includes("topmaner2@gmail.com") && !/<script|https?:\/\/(?!biblebyme\.com)/.test(rd(p)), p);
   globalThis.location = new URL("https://biblebyme.com/?x=1#/me"); assert.equal(inviteUrl("ABC2345"), "https://biblebyme.com/?ref=ABC2345"); delete globalThis.location;
   for (const o of ["https://biblebyme.com", "https://www.biblebyme.com"]) assert.ok(f.includes(`"${o}"`)); assert.ok(f.includes("ORIGINS.includes(from) ? from : APP_ORIGIN.value()") && f.includes('VAPID_SUBJECT = "https://biblebyme.com/"'));
+}
+// ── 시작 화면 ──
+{
+  const M = await import("../js/member.js"), rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8"), T = rd("terms.html"), sw = rd("sw.js"), { PLUS } = await import("../js/plus.js");
+  // 필수 두 가지가 모두 있어야 시작한다. 알림은 선택이고, 약관이 바뀌면 다시 받는다
+  assert.deepEqual([[1, 1, 0], [1, 1, 1], [1, 0, 1], [0, 1, 1], [0, 0, 0]].map(([t, p, n]) => M.canStart({ terms: !!t, privacy: !!p, push: !!n })), [true, true, false, false, false]);
+  const no = { terms: false, privacy: false, push: false }; for (const x of [null, "{", "[]", '{"v":"2020-01-01","terms":true,"privacy":true}', `{"v":"${M.TERMS}","terms":1}`]) assert.deepEqual(M.readAgree(x), no);
+  assert.deepEqual(M.readAgree(JSON.stringify({ v: M.TERMS, terms: true, privacy: true })), { terms: true, privacy: true, push: false });
+  const g = M.gateHTML(false); for (const t of ["성경곁에", "전체 동의", "[필수]</b> 서비스 이용약관 동의", "[필수]</b> 개인정보처리방침 동의", "[선택]</b> 아침·점심·저녁 말씀 알림 받기", 'href="terms.html"', 'href="privacy.html"', 'data-p="google"', 'data-p="kakao"', "tel:109"]) assert.ok(g.includes(t), t);
+  assert.ok(!M.gateHTML(true).includes("data-p=")); const [y, m, d] = M.TERMS.split("-").map(Number); assert.ok(T.includes(`시행일 ${y}년 ${m}월 ${d}일`));
+  for (const t of [PLUS.MONTH, PLUS.YEAR].map((n) => `${n.toLocaleString("ko-KR")}원`)) assert.ok(T.includes(t)); assert.ok(T.includes(`말씀 동행 ${PLUS.TRIAL_DAYS}일`) && T.includes(`모두 ${PLUS.INVITE_DAYS}일씩`));
+  const shell = JSON.parse(sw.match(/SHELL = (\[.*?\])/)[1]); assert.ok(shell.includes("terms.html") && shell.includes("css/page.css") && !shell.includes("privacy.html"));
+  for (const p of ["js/member.js", "js/views.js", "js/app.js", "privacy.html", "account-delete.html", "README.md"]) assert.ok(!/로그인 \(선택\)|로그인하지 않아도|로그인 없이|하지 않아도 모두/.test(rd(p)), p);
 }
 // ── 말씀 알림 ──
 {

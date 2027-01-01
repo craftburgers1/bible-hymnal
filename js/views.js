@@ -53,7 +53,7 @@ export async function today() {
   const chips = ["anxiety", "tired", "sleep", "lonely", "money", "thanks"].map((id) => `<a class="chip" href="#/ask/${id}">${esc(TOPIC(id).q)}</a>`).join("");
   const askCard = S.seen
     ? `<section class="card askcard"><h2>오늘 마음은 어떠세요?</h2>${moodGrid()}${askForm()}<div class="chips scroll">${chips}</div><div id="demo" aria-live="polite"></div></section>`
-    : `<section class="card hero"><h2>마음을 말하면,<br>말씀이 옵니다</h2><p class="sub">눌러 보세요. 말씀 카드로 답해 드려요.</p>${moodGrid()}<div class="chips scroll">${chips}</div><div id="demo" aria-live="polite">${await sample(t)}</div>${askForm()}<button class="btn wide" data-a="seen">시작하기</button><p class="fine">광고 없음 · 로그인 없이도 원문 모두 무료 · 기록은 기본으로 이 기기에만</p></section>`;
+    : `<section class="card hero"><h2>마음을 말하면,<br>말씀이 옵니다</h2><p class="sub">눌러 보세요. 말씀 카드로 답해 드려요.</p>${moodGrid()}<div class="chips scroll">${chips}</div><div id="demo" aria-live="polite">${await sample(t)}</div>${askForm()}<button class="btn wide" data-a="seen">시작하기</button><p class="fine">광고 없음 · 원문 모두 무료 · 기록은 이 기기에 저장</p></section>`;
   const active = Object.keys(S.plans).map((id) => ({ p: getPlan(id), rec: S.plans[id] })).filter((x) => x.p && nextDay(x.p, x.rec));
   const l = S.last;
   return head(`<small>${date}</small>${hi}`, `${searchBtn}<button class="ic" data-a="theme" aria-label="밝기 바꾸기">${icon("moon")}</button>`) + `
@@ -172,8 +172,8 @@ export function me() {
     <button class="row" data-a="offline"><span class="grow"><strong>성경 전체를 이 기기에 저장</strong><small id="off">인터넷 없이도 읽기 · 저장 공간 약 4.5MB (내려받기 약 1.3MB)</small></span>${icon("down")}</button>
     <button class="row" data-a="export"><span class="grow"><strong>내 기록 백업 파일 만들기</strong><small>기기를 바꾸거나 브라우저를 비우기 전에</small></span>${icon("share")}</button>
     <label class="row"><span class="grow"><strong>백업 파일 불러오기</strong><small>지금 기록을 백업 내용으로 바꿔요</small></span><input id="imp" class="vh" type="file" accept="application/json,.json">${icon("down")}</label></div>
-  <h2 class="sec">출처와 저작권</h2><div class="card about"><p><b>약속</b> 성경과 찬송가 원문 읽기는 로그인과 상관없이 영구 무료입니다. 광고는 넣지 않습니다.</p><p><b>성경</b> 성경전서 개역한글판(1961), 대한성서공회. 저작재산권 보호기간이 2011년 12월 31일 끝났습니다. 본문은 바꾸지 않았습니다.</p><p><b>찬송</b> 『신편찬송가』(1935) 가운데 원작자의 저작권 만료를 확인한 ${D.hymns.length}곡. 원문 출처는 위키문헌입니다.</p><p><b>읽어주는 목소리</b> 풀잎TTS(PulipTTS, Apache-2.0)와 ONNX Runtime Web(MIT). 컴퓨터가 만든 가상의 목소리이며, 읽는 글은 기기 밖으로 나가지 않습니다.</p><p><b>관련 구절</b> OpenBible.info (CC BY 4.0). 성구 표기를 개역한글판에 맞추고 상위 6개만 담았습니다.</p><p><b>새로 쓴 글</b> 묵상, 기도문, 퀴즈 문제는 AI의 도움으로 쓴 참고용 글이며 아직 목회자의 감수를 받지 않았습니다.</p><p><b>개인정보</b> 광고와 추적이 없습니다. 로그인하지 않아도 모든 원문이 무료이고, 로그인은 선택입니다. 읽기·기도·메모 기록은 기본으로 이 기기에만 저장됩니다. 로그인하면 계정 확인과 초대 보너스에 필요한 이름과 이메일만 서버에 둡니다. 말씀 알림을 켜면 그 기기의 알림 주소와 고른 시각만 서버에 두고, 끄면 지웁니다.</p>
-  <p class="pl"><a href="privacy.html">개인정보 처리방침</a><a href="account-delete.html">계정·기록 삭제 안내</a></p></div>`;
+  <h2 class="sec">출처와 저작권</h2><div class="card about"><p><b>약속</b> 성경과 찬송가 원문 읽기는 영구 무료입니다. 광고는 넣지 않습니다.</p><p><b>성경</b> 성경전서 개역한글판(1961), 대한성서공회. 저작재산권 보호기간이 2011년 12월 31일 끝났습니다. 본문은 바꾸지 않았습니다.</p><p><b>찬송</b> 『신편찬송가』(1935) 가운데 원작자의 저작권 만료를 확인한 ${D.hymns.length}곡. 원문 출처는 위키문헌입니다.</p><p><b>읽어주는 목소리</b> 풀잎TTS(PulipTTS, Apache-2.0)와 ONNX Runtime Web(MIT). 컴퓨터가 만든 가상의 목소리이며, 읽는 글은 기기 밖으로 나가지 않습니다.</p><p><b>관련 구절</b> OpenBible.info (CC BY 4.0). 성구 표기를 개역한글판에 맞추고 상위 6개만 담았습니다.</p><p><b>새로 쓴 글</b> 묵상, 기도문, 퀴즈 문제는 AI의 도움으로 쓴 참고용 글이며 아직 목회자의 감수를 받지 않았습니다.</p><p><b>개인정보</b> 광고와 추적이 없습니다. 읽기·기도·메모 기록은 이 기기에만 저장됩니다. 서버에는 계정 확인과 초대 보너스에 필요한 회원 식별 번호, 이름, 이메일만 둡니다. 말씀 알림을 켜면 그 기기의 알림 주소와 고른 시각만 서버에 두고, 끄면 지웁니다.</p>
+  <p class="pl"><a href="terms.html">이용약관</a><a href="privacy.html">개인정보 처리방침</a><a href="account-delete.html">계정·기록 삭제 안내</a></p></div>`;
 }
 export async function plan(id) {
   const p = getPlan(id), back = backBtn("#/me");

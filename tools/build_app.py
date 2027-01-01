@@ -33,7 +33,7 @@ def icons():
 
 
 def sw():
-    files = ["index.html", "manifest.webmanifest", "css/app.css", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("js/*.js")), "fonts/bh-serif.woff2", "icons/icon.svg", "icons/icon-192.png", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("icons/stage-*.webp")), *[f"data/{n}.json" for n in ("books", "hymns", "topics", "curated", "glossary", "devotional", "wisdom", "quiz")]]
+    files = ["index.html", "manifest.webmanifest", "terms.html", "css/page.css", "css/app.css", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("js/*.js")), "fonts/bh-serif.woff2", "icons/icon.svg", "icons/icon-192.png", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("icons/stage-*.webp")), *[f"data/{n}.json" for n in ("books", "hymns", "topics", "curated", "glossary", "devotional", "wisdom", "quiz")]]
     v = hashlib.sha256(b"".join((ROOT / f).read_bytes() for f in files)).hexdigest()[:10]
     shell = ["./", *files[1:]]
     (ROOT / "sw.js").write_text((ROOT / "tools/sw.template.js").read_text(encoding="utf-8").replace("__VERSION__", v).replace("__SHELL__", json.dumps(shell)), encoding="utf-8")

@@ -33,6 +33,7 @@ const isDark = () => document.documentElement.dataset.theme === "dark";
 
 // ── 화면 전환 ──
 async function route({ keep = false, reading = false } = {}) {
+  if (gated()) return showGate();
   if (!keep && !reading) T.stop(); // 화면을 옮기면 읽던 소리도 멈춘다
   if (!S.trial) { S.trial = { start: Date.now() }; save(); } // 처음 연 때, 또는 이 기능이 생긴 뒤 처음 연 때부터
   if (!D.books.length) return booting ? undefined : boot(); // 데이터가 오기 전에 탭을 눌러도 boot가 끝나며 그 화면을 연다
@@ -353,16 +354,49 @@ function pushChanged() { save(); repaintPush(); N.sync().catch(() => toast("바�
 
 // ── 로그인 ──
 async function loginSheet() {
-  openSheet(`<div id="acct">${M.loginHTML(M.account || (M.account === null ? null : undefined))}</div>`, { label: "로그인" });
-  if (M.account || M.account === null) return;
-  await resume(true);
-  if (M.account === false) toast("지금은 로그인을 확인할 수 없어요. 인터넷 연결을 확인해 주세요");
+  openSheet(`<div id="acct">${M.loginHTML(M.account)}</div>`, { label: "내 계정" });
+  if (M.account === false || M.account === undefined) await checkLogin();
 }
+async function checkLogin() {
+  await resume(true);
+  if (M.account === false) toast("아직 확인하지 못했어요. 인터넷 연결을 확인해 주세요");
+}
+// ── 시작 화면 ── 로그인하기 전에는 본문을 그리지 않고 이 화면만 둔다. 여닫는 일은 setAccount와 settle이 부른다
+let gate = null, gateBusy;
+const gated = () => authReady() && !M.loggedIn();
+function paintAgree() {
+  const a = { ...M.agree, all: Object.values(M.agree).every(Boolean) };
+  $$("[data-agree]", gate).forEach((e) => { e.checked = a[e.dataset.agree]; });
+  $$(".oauth button", gate).forEach((e) => e.setAttribute("aria-disabled", !M.canStart()));
+  if (M.canStart() && $(".need", gate)) { $(".need", gate).textContent = ""; $(".agree", gate).classList.remove("miss"); }
+}
+function showGate() {
+  const busy = M.account === undefined;
+  if (gate && gateBusy === busy) return;
+  if (!gate) {
+    T.stop(); T.closeAsk(); closeSheet(true); closeStage();
+    gate = document.createElement("div"); gate.id = "gate";
+    document.body.append(gate); document.body.classList.add("gated");
+  }
+  gateBusy = busy;
+  gate.innerHTML = M.gateHTML(busy);
+  paintAgree();
+  $("h1", gate).focus({ preventScroll: true });
+}
+function passGate() {
+  gate.remove(); gate = null;
+  document.body.classList.remove("gated");
+  history.replaceState(null, "", "#/today");
+  if (M.agree.push) { S.push.intro = 0; save(); } else { N.introSeen(); N.later(); } // 알림을 고른 분에게만 곧바로 안내한다
+  if (D.books.length) enter(); else route();
+}
+const syncGate = () => { if (gated()) showGate(); else if (gate) passGate(); };
 // 확인한 결과를 기억하고, 열려 있는 로그인 줄과 창만 다시 그린다
 function setAccount(a) {
   M.setAccount(a);
-  if (a !== undefined && $("#acct")) $("#acct").innerHTML = M.loginHTML(a || null);
+  if ($("#acct")) $("#acct").innerHTML = M.loginHTML(a);
   $$('.row[data-a="login-sheet"]').forEach((e) => { e.outerHTML = M.loginRow(); });
+  syncGate();
 }
 // 카카오에서 돌아온 값은 auth-kakao.html이 맡겨 둔다. 꺼내는 즉시 지우고, 5분이 지난 것은 빈 값으로 넘겨 거절되게 한다
 const RETURN = "bh-auth-return";
@@ -381,12 +415,14 @@ async function settle(check, back) {
   const kept = takeReturn(); back ||= kept;
   if (!back && !check && M.loggedIn() === !!M.account) return; // 바뀐 것이 없으면 로그인 코드를 부르지 않는다
   let auth;
+  if (back) setAccount(undefined);
   try {
     auth = await import("./auth.js");
-    if (back) { setAccount(undefined); await auth.finish(...back); toast(kept && !auth.startedHere() ? "로그인했어요. 쓰시던 앱으로 돌아가셔도 이어져요" : "로그인했어요"); }
+    if (back) { await auth.finish(...back); toast(kept && !auth.startedHere() ? "로그인했어요. 쓰시던 앱으로 돌아가셔도 이어져요" : "로그인했어요"); }
   } catch (e) { if (back) toast(e.message === "cancel" ? "로그인을 그만두었어요" : "로그인하지 못했어요. 잠시 뒤 다시 해 주세요"); }
   if (!auth) return setAccount(M.loggedIn() ? false : null);
   if (!M.loggedIn()) { auth.logout(); setAccount(null); return refresh(); }
+  syncGate(); // 서버가 로그인을 받아 주었거나 다른 창에서 로그인했다
   try { setAccount(await auth.profile()); } catch { return setAccount(false); }
   if (!M.account) return refresh();
   try { // 서버가 확인한 보너스만 받아 온다
@@ -472,8 +508,11 @@ const A = {
     $(`.sheet .bgs [data-id="${t.id}"], .bgs [data-id="${t.id}"]`)?.focus({ preventScroll: true });
   },
   "login-sheet": loginSheet,
+  "login-check": checkLogin,
   login: async (d) => {
-    if (!authReady()) return toast("로그인 준비 중이에요. 지금도 모든 기능을 그대로 쓸 수 있어요");
+    if (!authReady()) return toast("로그인 준비 중이에요");
+    if (!M.canStart()) { $(".need", gate).textContent = "필수 약관에 동의해 주세요"; $(".agree", gate).classList.add("miss"); return $('[data-agree]:not([data-agree="all"]):not(:checked)', gate).focus(); }
+    if (!navigator.onLine) return toast("인터넷에 연결한 뒤 다시 눌러 주세요");
     try { (await import("./auth.js")).start(d.p); } catch { toast("로그인 화면을 열지 못했어요. 인터넷 연결을 확인해 주세요"); }
   },
   logout: async () => { (await import("./auth.js")).logout(); setAccount(null); toast("로그아웃했어요"); dismiss(); refresh(); },
@@ -558,6 +597,7 @@ document.addEventListener("submit", (e) => {
 });
 document.addEventListener("input", (e) => { if (e.target.id === "hq") drawHymns(); });
 document.addEventListener("change", async (e) => {
+  if (e.target.dataset.agree) { M.setAgree(e.target.dataset.agree, e.target.checked); return paintAgree(); }
   if (e.target.dataset.push) { S.push.times[e.target.dataset.push] = e.target.value; return pushChanged(); }
   if (e.target.id !== "imp" || !e.target.files[0]) return;
   try {
@@ -577,6 +617,9 @@ async function boot() {
     view.innerHTML = '<div class="empty"><p>앱을 불러오지 못했어요.</p><p>인터넷 연결을 확인해 주세요.</p><button class="btn" data-a="retry">다시 시도</button></div>';
     return;
   }
+  await enter();
+}
+async function enter() {
   const card = location.hash.startsWith("#/ask/"); // 말씀 카드로 바로 들어온 날은 첫 안내를 다음으로 미룬다
   await route();
   N.start().then(() => { if ($("#stage") || $(".sheet")) return; if (N.wantIntro() && !card) introSheet(); else if (/^#?$|^#\/(today|me)/.test(location.hash)) refresh(); });
@@ -588,5 +631,5 @@ applyTheme();
 rubberBand(main, view);
 arrive();
 H.startClock(() => { if (!$("#stage") && !$(".sheet") && document.activeElement?.tagName !== "INPUT" && /^#?$|^#\/(today|pray|prov|psalm|quiz|me)/.test(location.hash)) refresh(); });
-boot();
+route();
 if ("serviceWorker" in navigator && location.protocol !== "file:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

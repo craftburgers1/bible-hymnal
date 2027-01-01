@@ -35,5 +35,5 @@ self.addEventListener("fetch", (e) => {
   if (/\/(auth-kakao|privacy|account-delete)(\.html)?$/.test(u.pathname)) return; // 앱 화면이 아닌 쪽은 그대로 연다
   // 읽어주기 파일(9.6MB)은 미리 담지 않는다. js/pulip-worker.js가 따로 저장한 것이 있으면 꺼내 준다.
   if (/\/vendor\//.test(u.pathname)) { e.respondWith(caches.match(e.request.url).then((hit) => hit || fetch(e.request))); return; }
-  e.respondWith(caches.open(V).then(async (c) => (await c.match(e.request.mode === "navigate" ? "./" : e.request, { ignoreSearch: true })) || fetch(e.request)));
+  e.respondWith(caches.open(V).then(async (c) => (await c.match(/\/terms(\.html)?$/.test(u.pathname) ? "terms.html" : e.request.mode === "navigate" ? "./" : e.request, { ignoreSearch: true })) || fetch(e.request)));
 });

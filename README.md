@@ -4,9 +4,9 @@
 
 **열기: https://biblebyme.com/**
 
-[개인정보 처리방침](https://biblebyme.com/privacy.html) · [계정·기록 삭제 안내](https://biblebyme.com/account-delete.html)
+[서비스 이용약관](https://biblebyme.com/terms.html) · [개인정보 처리방침](https://biblebyme.com/privacy.html) · [계정·기록 삭제 안내](https://biblebyme.com/account-delete.html)
 
-광고와 추적이 없습니다. 로그인하지 않아도 모든 원문이 무료이고, 로그인은 선택입니다. 기록은 기본으로 사용하는 기기에만 저장됩니다.
+광고와 추적이 없습니다. 처음 열 때 약관에 동의하고 구글이나 카카오로 로그인하면, 다음부터는 바로 열립니다. 원문은 모두 무료이고, 읽은 기록은 사용하는 기기에만 저장됩니다.
 
 ## 할 수 있는 일
 
@@ -45,6 +45,7 @@
 | `js/push.js` | 말씀 알림의 상태, 구독, 설정 도우미 화면 |
 | `js/auth.js` | 구글·카카오 로그인. 로그인할 때만 불러옴 |
 | `CNAME` | 앱 주소 `biblebyme.com` |
+| `terms.html` | 서비스 이용약관. 고치면 시행일과 `js/member.js`의 `TERMS`를 함께 바꿀 것 |
 | `privacy.html`, `account-delete.html` | 개인정보 처리방침과 삭제 안내. 모으는 정보가 바뀌면 함께 고칠 것 |
 | `auth-kakao.html` | 카카오에서 돌아오는 주소 |
 | `functions/`, `firestore.rules` | 로그인·초대 확인 서버와 DB 규칙 |

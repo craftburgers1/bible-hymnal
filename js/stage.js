@@ -38,7 +38,7 @@ export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과
   st.id = "stage"; st.tabIndex = -1;
   st.setAttribute("role", "dialog"); st.setAttribute("aria-modal", "true"); st.setAttribute("aria-label", "말씀 카드");
   st.innerHTML = `<div class="s-top"><button class="ic" id="sback" aria-label="오늘 화면으로 돌아가기">${icon("left")}</button>${listenBtn("stage", FACE)}</div>
-  <div class="s-mid"><div class="s-glow">${"<i></i>".repeat(8)}</div><p class="s-wait" aria-hidden="true">마음에 맞는 말씀을 고르는 중…</p>
+  <div class="s-mid"><i class="s-pray"></i><div class="s-glow">${"<i></i>".repeat(8)}</div><p class="s-wait" aria-hidden="true">마음에 맞는 말씀을 고르는 중…</p>
     <div class="s-tilt"><div class="s-flip">
       <article class="s-front" tabindex="-1" aria-label="${esc(ref)}"><i class="s-orn"></i><div class="s-box"><p class="scr">${esc(text)}</p></div><p class="s-ref">${esc(ref)}</p><i class="s-shine"></i><canvas class="s-foil" aria-hidden="true"></canvas></article>
       <div class="s-back" tabindex="-1" aria-label="묵상과 찬송"><div class="s-scroll">${back}</div></div>
@@ -49,7 +49,7 @@ export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과
   document.body.append(st);
   for (const id of ["#main", "#tabs"]) $(id).inert = true;
   const meta = $('meta[name="theme-color"]'), tint = meta.content;
-  meta.content = "#1b1814";
+  meta.content = "#2a2119";
 
   const anims = new Set(), timers = [];
   const play = (el, frames, o) => { const a = el.animate(frames, { easing: EASE, fill: "both", ...o }); anims.add(a); return a; };
@@ -102,8 +102,10 @@ export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과
     play(foot, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { delay: end, duration: 450 });
     timers.push(setTimeout(settle, end + 450));
   }
-  function turn() {
+  let angle = 0;
+  function turn(dir) { // dir: 쓸어 넘긴 쪽(-1 왼쪽, 1 오른쪽). 단추로는 넘어간 길을 되돌아온다
     const b = st.classList.toggle("flipped");
+    angle += 180 * (dir || (b ? 1 : -1)); flip.style.setProperty("--turn", `${angle}deg`);
     front.inert = !b ? false : true; backEl.inert = !b;
     ctl.textContent = b ? "앞면 · 말씀 보기" : more;
     q(".lsn").dataset.r = b ? BACK : FACE;
@@ -111,6 +113,25 @@ export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과
     (b ? backEl : front).focus({ preventScroll: true });
   }
   const act = () => (state === "veil" ? openCard() : state === "opening" ? (timers.forEach(clearTimeout), settle()) : turn());
+
+  // ── 쓸어 넘겨 뒤집기 ── 베일이 다 걷힌 뒤에만. 세로로 스크롤하면 브라우저가 pointercancel을 보내 그만둔다.
+  let sw = null, swiped = false;
+  const sideways = (dx, dy, min) => Math.abs(dx) > min && Math.abs(dx) > Math.abs(dy) * 1.5;
+  const drop = () => { sw = null; st.classList.remove("drag"); flip.style.removeProperty("--drag"); };
+  on(tilt, "pointerdown", (e) => { swiped = false; if (state === "open" && e.isPrimary && !e.button) sw = { x: e.clientX, y: e.clientY }; else if (sw) drop(); });
+  on(tilt, "pointermove", (e) => {
+    if (!sw || !e.isPrimary) return;
+    const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+    if (!swiped) {
+      if (Math.abs(dy) > 12 && !sideways(dx, dy, 0)) return drop(); // 세로로 움직이기 시작했으면 끝까지 스크롤로 본다
+      if (!sideways(dx, dy, 12)) return;
+      swiped = true; tilt.setPointerCapture(e.pointerId); st.classList.add("drag"); getSelection().removeAllRanges();
+    }
+    flip.style.setProperty("--drag", `${Math.max(-55, Math.min(55, dx * 0.3)).toFixed(1)}deg`);
+  });
+  on(tilt, "pointerup", (e) => { if (!sw || !e.isPrimary) return; const dx = e.clientX - sw.x, go = swiped && sideways(dx, e.clientY - sw.y, 56); drop(); if (go) turn(Math.sign(dx)); });
+  on(tilt, "pointercancel", drop);
+  on(tilt, "click", (e) => { if (swiped) { swiped = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true }); // 쓸다 놓은 자리의 링크나 카드가 눌리지 않게
 
   backEl.inert = true; foot.inert = true;
   on(q("#sback"), "click", onBack);

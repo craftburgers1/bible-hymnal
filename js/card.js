@@ -78,8 +78,13 @@ export async function drawAnswer(text, ref) {
   cv.width = W; cv.height = H;
   const rad = (cx, cy, r, stops) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); stops.forEach(([p, c]) => g.addColorStop(p, c)); x.fillStyle = g; };
   rad(W / 2, 860, 1250, [[0, "#4a3f31"], [0.45, "#26221c"], [1, "#12100d"]]); x.fillRect(0, 0, W, H);
-  rad(W / 2, 860, 800, [[0, "#d3b48340"], [1, "#d3b48300"]]); x.fillRect(0, 0, W, H);
-  const cw = 860, ch = 1290, l = (W - cw) / 2, t = 290;
+  const cw = 860, ch = 1290, l = (W - cw) / 2, t = 312;
+  // 화면과 같은 배경. 그림을 못 불러와도 카드는 만든다
+  const art = (n) => { const i = new Image(); i.src = new URL(`../icons/stage-${n}.webp`, import.meta.url).href; return i.decode().then(() => i, () => null); };
+  const [bg, olive, pray] = await Promise.all(["bg", "olive", "pray"].map(art));
+  if (bg) x.drawImage(bg, 0, 0, W, W * bg.height / bg.width);
+  if (olive) x.drawImage(olive, 0, H - W * olive.height / olive.width, W, W * olive.height / olive.width);
+  if (pray) x.drawImage(pray, (W - 460) / 2, t + 12 - 460 * pray.height / pray.width, 460, 460 * pray.height / pray.width);
   x.save(); x.shadowColor = "#000000a0"; x.shadowBlur = 90; x.shadowOffsetY = 40;
   const paper = x.createLinearGradient(l, t, l + cw, t + ch); paper.addColorStop(0, "#fbf6ea"); paper.addColorStop(1, "#ecdcbc");
   x.fillStyle = paper; x.beginPath(); x.roundRect(l, t, cw, ch, 56); x.fill(); x.restore();
@@ -96,6 +101,6 @@ export async function drawAnswer(text, ref) {
   x.fillStyle = "#2b2318";
   lines.forEach((s, i) => x.fillText(s, W / 2, top + (room - lines.length * lh) / 2 + lh / 2 + i * lh));
   x.fillStyle = "#7d6136"; x.font = `40px ${FONT}`; x.fillText(ref, W / 2, t + ch - 130);
-  x.fillStyle = "#c9ab7a99"; x.font = `24px ${FONT}`; x.fillText("성경전서 개역한글판 · 대한성서공회", W / 2, H - 200);
+  x.fillStyle = "#c9ab7a99"; x.font = `24px ${FONT}`; x.fillText("성경전서 개역한글판 · 대한성서공회", W / 2, H - 190);
   return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error("canvas"))), "image/png"));
 }

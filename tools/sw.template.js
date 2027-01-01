@@ -6,7 +6,7 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data.json() || {}; } catch { /* 기본 문구를 쓴다 */ }
   const icon = new URL("icons/icon-192.png", self.registration.scope).href, slot = ["m", "d", "n"].includes(d.slot) ? d.slot : "day";
-  e.waitUntil(self.registration.showNotification(String(d.title || "말씀과 찬송"), { body: String(d.body || "오늘의 말씀이 도착했어요."), icon, badge: icon, lang: "ko", tag: `bh-word-${slot}`, data: { url: d.url, slot } }));
+  e.waitUntil(self.registration.showNotification(String(d.title || "성경곁에"), { body: String(d.body || "오늘의 말씀이 도착했어요."), icon, badge: icon, lang: "ko", tag: `bh-word-${slot}`, data: { url: d.url, slot } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
@@ -32,7 +32,7 @@ self.addEventListener("fetch", (e) => {
     }));
     return;
   }
-  if (u.pathname.endsWith("/auth-kakao.html")) return; // 카카오에서 돌아오는 주소는 그대로 연다
+  if (/\/(auth-kakao|privacy|account-delete)(\.html)?$/.test(u.pathname)) return; // 앱 화면이 아닌 쪽은 그대로 연다
   // 읽어주기 파일(9.6MB)은 미리 담지 않는다. js/pulip-worker.js가 따로 저장한 것이 있으면 꺼내 준다.
   if (/\/vendor\//.test(u.pathname)) { e.respondWith(caches.match(e.request.url).then((hit) => hit || fetch(e.request))); return; }
   e.respondWith(caches.open(V).then(async (c) => (await c.match(e.request.mode === "navigate" ? "./" : e.request, { ignoreSearch: true })) || fetch(e.request)));

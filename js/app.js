@@ -430,7 +430,7 @@ const A = {
   "invite-sheet": M.inviteSheet,
   invite: async () => {
     if (!navigator.share) return A["invite-copy"]();
-    try { await navigator.share({ title: "말씀과 찬송", text: M.INVITE_TEXT, url: inviteUrl(M.myCode()) }); } catch (e) { if (e.name !== "AbortError") A["invite-copy"](); }
+    try { await navigator.share({ title: "성경곁에", text: M.INVITE_TEXT, url: inviteUrl(M.myCode()) }); } catch (e) { if (e.name !== "AbortError") A["invite-copy"](); }
   },
   "invite-copy": () => copyText(inviteUrl(M.myCode()), "초대 링크를 복사했어요"),
   "code-copy": () => copyText(M.myCode(), "초대 코드를 복사했어요"),

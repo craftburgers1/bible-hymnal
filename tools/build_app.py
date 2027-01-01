@@ -28,7 +28,7 @@ def icons():
             pg.set_content(f"<style>*{{margin:0}}svg{{display:block;width:{size}px}}</style>" + ICON.format(bg=BG.format(r=r), s=s))
             pg.screenshot(path=ROOT / f"icons/{name}.png", omit_background=True)
         pg.set_viewport_size({"width": 1200, "height": 630})
-        pg.set_content("<style>*{margin:0}body{height:630px;background:linear-gradient(140deg,#faf7f2,#f1dcb9);display:flex;align-items:center;gap:64px;padding-left:110px;font-family:'Noto Serif CJK KR';color:#1e1c18}svg{width:250px}h1{font-size:68px;font-weight:500;line-height:1.35}p{font-size:30px;color:#7a5d33;margin-top:22px}</style>" + ICON.format(bg=BG.format(r=116), s=1) + "<div><h1>마음을 말하면,<br>말씀이 옵니다</h1><p>말씀과 찬송 · 광고 없는 무료 성경 앱</p></div>")
+        pg.set_content("<style>*{margin:0}body{height:630px;background:linear-gradient(140deg,#faf7f2,#f1dcb9);display:flex;align-items:center;gap:64px;padding-left:110px;font-family:'Noto Serif CJK KR';color:#1e1c18}svg{width:250px}h1{font-size:68px;font-weight:500;line-height:1.35}p{font-size:30px;color:#7a5d33;margin-top:22px}</style>" + ICON.format(bg=BG.format(r=116), s=1) + "<div><h1>마음을 말하면,<br>말씀이 옵니다</h1><p>성경곁에 · 광고 없는 무료 성경 앱</p></div>")
         pg.screenshot(path=ROOT / "icons/og.png"); b.close()
 
 

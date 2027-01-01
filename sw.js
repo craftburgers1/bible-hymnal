@@ -1,12 +1,12 @@
 // tools/build_app.py 가 만드는 파일. 직접 고치지 말 것.
-const V = "bh-0635ab9077", DATA = "bh-data", SHELL = ["./", "manifest.webmanifest", "css/app.css", "js/app.js", "js/ask.js", "js/auth.js", "js/card.js", "js/daily.js", "js/data.js", "js/firebase-config.js", "js/growth.js", "js/habit.js", "js/member.js", "js/plans.js", "js/plus.js", "js/pulip-worker.js", "js/pulip.js", "js/push.js", "js/stage.js", "js/store.js", "js/theme.js", "js/tts.js", "js/ui.js", "js/views.js", "js/worship.js", "fonts/bh-serif.woff2", "icons/icon.svg", "icons/icon-192.png", "icons/stage-bg.webp", "icons/stage-glass-bg.webp", "icons/stage-glass-pray.webp", "icons/stage-night-bg.webp", "icons/stage-night-hill.webp", "icons/stage-night-pray.webp", "icons/stage-olive.webp", "icons/stage-pray.webp", "data/books.json", "data/hymns.json", "data/topics.json", "data/curated.json", "data/glossary.json", "data/devotional.json", "data/wisdom.json", "data/quiz.json"];
+const V = "bh-beea6f3995", DATA = "bh-data", SHELL = ["./", "manifest.webmanifest", "css/app.css", "js/app.js", "js/ask.js", "js/auth.js", "js/card.js", "js/daily.js", "js/data.js", "js/firebase-config.js", "js/growth.js", "js/habit.js", "js/member.js", "js/plans.js", "js/plus.js", "js/pulip-worker.js", "js/pulip.js", "js/push.js", "js/stage.js", "js/store.js", "js/theme.js", "js/tts.js", "js/ui.js", "js/views.js", "js/worship.js", "fonts/bh-serif.woff2", "icons/icon.svg", "icons/icon-192.png", "icons/stage-bg.webp", "icons/stage-glass-bg.webp", "icons/stage-glass-pray.webp", "icons/stage-night-bg.webp", "icons/stage-night-hill.webp", "icons/stage-night-pray.webp", "icons/stage-olive.webp", "icons/stage-pray.webp", "data/books.json", "data/hymns.json", "data/topics.json", "data/curated.json", "data/glossary.json", "data/devotional.json", "data/wisdom.json", "data/quiz.json"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 // 말씀 알림. 서버가 보낸 내용이 비었거나 깨졌어도 알림은 띄운다(안 띄우면 브라우저가 구독을 끊는다)
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data.json() || {}; } catch { /* 기본 문구를 쓴다 */ }
   const icon = new URL("icons/icon-192.png", self.registration.scope).href, slot = ["m", "d", "n"].includes(d.slot) ? d.slot : "day";
-  e.waitUntil(self.registration.showNotification(String(d.title || "말씀과 찬송"), { body: String(d.body || "오늘의 말씀이 도착했어요."), icon, badge: icon, lang: "ko", tag: `bh-word-${slot}`, data: { url: d.url, slot } }));
+  e.waitUntil(self.registration.showNotification(String(d.title || "성경곁에"), { body: String(d.body || "오늘의 말씀이 도착했어요."), icon, badge: icon, lang: "ko", tag: `bh-word-${slot}`, data: { url: d.url, slot } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
@@ -32,7 +32,7 @@ self.addEventListener("fetch", (e) => {
     }));
     return;
   }
-  if (u.pathname.endsWith("/auth-kakao.html")) return; // 카카오에서 돌아오는 주소는 그대로 연다
+  if (/\/(auth-kakao|privacy|account-delete)(\.html)?$/.test(u.pathname)) return; // 앱 화면이 아닌 쪽은 그대로 연다
   // 읽어주기 파일(9.6MB)은 미리 담지 않는다. js/pulip-worker.js가 따로 저장한 것이 있으면 꺼내 준다.
   if (/\/vendor\//.test(u.pathname)) { e.respondWith(caches.match(e.request.url).then((hit) => hit || fetch(e.request))); return; }
   e.respondWith(caches.open(V).then(async (c) => (await c.match(e.request.mode === "navigate" ? "./" : e.request, { ignoreSearch: true })) || fetch(e.request)));

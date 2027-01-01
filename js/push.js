@@ -72,7 +72,7 @@ export async function turnOff() {
 export function later() { S.push.hide = Date.now() + LATER; save(); }
 export async function test() {
   const reg = await within(navigator.serviceWorker.ready, 15000), at = (p) => new URL(p, reg.scope).href;
-  await reg.showNotification("말씀과 찬송", { body: "시험 알림이에요. 아침·점심·저녁에 말씀이 도착해요.", icon: at("icons/icon-192.png"), badge: at("icons/icon-192.png"), lang: "ko", tag: "bh-word-test", data: { url: "./#/today" } });
+  await reg.showNotification("성경곁에", { body: "시험 알림이에요. 아침·점심·저녁에 말씀이 도착해요.", icon: at("icons/icon-192.png"), badge: at("icons/icon-192.png"), lang: "ko", tag: "bh-word-test", data: { url: "./#/today" } });
 }
 
 // ── 화면 ──
@@ -88,7 +88,7 @@ const ICS = `<button class="btn soft wide" data-a="ics">${icon("cal")}휴대폰 
 const GUIDE = {
   chrome: ["안드로이드 크롬", ["주소창 왼쪽의 자물쇠(설정) 표시를 눌러요.", "[권한]이나 [사이트 설정]에서 [알림]을 눌러요.", "[허용]으로 바꾸고 이 화면으로 돌아와요."]],
   samsung: ["삼성인터넷", ["오른쪽 아래 메뉴(줄 세 개)에서 [설정]을 눌러요.", "[사이트 및 다운로드] → [사이트 알림]을 눌러요.", "이 앱의 주소를 찾아 알림을 켜고 돌아와요."]],
-  ios: ["아이폰", ["아이폰의 [설정] 앱을 열고 [알림]을 눌러요.", "목록에서 [말씀과 찬송]을 눌러요.", "[알림 허용]을 켜고 이 앱으로 돌아와요."]],
+  ios: ["아이폰", ["아이폰의 [설정] 앱을 열고 [알림]을 눌러요.", "목록에서 [성경곁에]을 눌러요.", "[알림 허용]을 켜고 이 앱으로 돌아와요."]],
 };
 const guide = (k) => `<h3>${GUIDE[k][0]}</h3><ol class="how">${GUIDE[k][1].map((x) => `<li>${x}</li>`).join("")}</ol>`;
 export function statusHTML(st, p, dev) {
@@ -96,8 +96,8 @@ export function statusHTML(st, p, dev) {
   if (st === "on") return `<p class="pst" role="status">${names ? `오늘부터 ${names} 말씀이 도착해요.` : "지금은 모두 꺼 두셨어요. 받고 싶은 때를 켜 주세요."}</p><button class="btn soft wide" data-a="push-test">시험 알림 보내기</button><button class="btn ghost wide" data-a="push-off">알림 끄기</button>`;
   if (st === "default") return `<p class="pst">버튼을 누른 뒤 위쪽 창에서 [허용]을 눌러 주세요.</p>${ask}`;
   if (st === "off") return `<p class="pst">지금은 알림이 꺼져 있어요. 버튼을 누르면 다시 보내 드려요.</p>${ask}`;
-  if (st === "denied") return `<p class="pst">알림이 막혀 있어요. 아래 순서대로 다시 허용해 주세요.</p>${guide(dev)}<details><summary>다른 휴대폰이나 브라우저를 쓰신다면</summary>${Object.keys(GUIDE).filter((k) => k !== dev).map(guide).join("")}<p class="fine">홈 화면에 추가한 앱이면 휴대폰 [설정] → [애플리케이션] → [말씀과 찬송] → [알림]에서 켜 주세요.</p></details><button class="btn wide" data-a="push-check">다시 확인하기</button>${ICS}`;
-  if (st === "ios") return `<p class="pst">아이폰은 먼저 [공유 → 홈 화면에 추가]를 해야 알림이 와요.</p><p class="fine">추가한 뒤 홈 화면의 ‘말씀과 찬송’을 열고 이 화면으로 다시 들어와 주세요.</p>${ICS}`;
+  if (st === "denied") return `<p class="pst">알림이 막혀 있어요. 아래 순서대로 다시 허용해 주세요.</p>${guide(dev)}<details><summary>다른 휴대폰이나 브라우저를 쓰신다면</summary>${Object.keys(GUIDE).filter((k) => k !== dev).map(guide).join("")}<p class="fine">홈 화면에 추가한 앱이면 휴대폰 [설정] → [애플리케이션] → [성경곁에] → [알림]에서 켜 주세요.</p></details><button class="btn wide" data-a="push-check">다시 확인하기</button>${ICS}`;
+  if (st === "ios") return `<p class="pst">아이폰은 먼저 [공유 → 홈 화면에 추가]를 해야 알림이 와요.</p><p class="fine">추가한 뒤 홈 화면의 ‘성경곁에’을 열고 이 화면으로 다시 들어와 주세요.</p>${ICS}`;
   return `<p class="pst">이 브라우저에서는 알림을 보낼 수 없어요.</p>${ICS}`;
 }
 export const sheetHTML = () => `<h2>아침·점심·저녁 말씀 알림</h2><p class="lead">하루 세 번, 말씀 한 절을 보내 드려요.</p>

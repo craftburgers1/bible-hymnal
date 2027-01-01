@@ -1,0 +1,8 @@
+/* privacy.html과 account-delete.html. 앱과 같은 종이·에스프레소 색 */
+@font-face{font-family:"BH Serif";src:url(../fonts/bh-serif.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light dark;--bg:#faf7f2;--card:#fffdf8;--ink:#26221c;--soft:#655d53;--acc:#7a5d33;--line:#e8e0d4}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1815;--card:#26211d;--ink:#f1e9dc;--soft:#b9ad9c;--acc:#d9bd85;--line:#3a332c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.75 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:break-word}
+main{max-width:680px;margin:0 auto;padding:36px 20px 64px}h1,h2{font-family:"BH Serif","Noto Serif KR",serif;font-weight:400;line-height:1.4}h1{font-size:28px;margin:6px 0 10px}h2{font-size:20px;margin:0 0 8px}
+section{margin-top:16px;padding:20px;border-radius:22px;background:var(--card);border:1px solid var(--line)}p{margin:0 0 10px}section>:last-child{margin-bottom:0}ul,ol{margin:0 0 10px;padding-left:22px}li{margin:5px 0}
+.soft{color:var(--soft);font-size:15px}a{color:var(--acc);text-underline-offset:3px}a.app{display:inline-block;padding:10px 0;font-weight:600}

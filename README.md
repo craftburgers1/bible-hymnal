@@ -1,8 +1,10 @@
-# 말씀과 찬송
+# 성경곁에 - 매일 읽어주는 성경
 
 마음을 말하면, 말씀이 옵니다. 개역한글 성경(1961)과 옛 찬송가를 한 흐름으로 읽는 무료 웹앱입니다.
 
-**열기: https://craftburgers1.github.io/bible-hymnal/**
+**열기: https://biblebyme.com/**
+
+[개인정보 처리방침](https://biblebyme.com/privacy.html) · [계정·기록 삭제 안내](https://biblebyme.com/account-delete.html)
 
 광고와 추적이 없습니다. 로그인하지 않아도 모든 원문이 무료이고, 로그인은 선택입니다. 기록은 기본으로 사용하는 기기에만 저장됩니다.
 
@@ -42,6 +44,8 @@
 | `js/firebase-config.js` | 로그인 스위치 `AUTH_ENABLED`와 공개 설정값 |
 | `js/push.js` | 말씀 알림의 상태, 구독, 설정 도우미 화면 |
 | `js/auth.js` | 구글·카카오 로그인. 로그인할 때만 불러옴 |
+| `CNAME` | 앱 주소 `biblebyme.com` |
+| `privacy.html`, `account-delete.html` | 개인정보 처리방침과 삭제 안내. 모으는 정보가 바뀌면 함께 고칠 것 |
 | `auth-kakao.html` | 카카오에서 돌아오는 주소 |
 | `functions/`, `firestore.rules` | 로그인·초대 확인 서버와 DB 규칙 |
 | `js/tts.js` | 읽어주기의 공통 재생부. 글을 짧게 나눠 차례로 읽고, 풀잎TTS와 Web Speech API를 함께 다룸 |
@@ -67,8 +71,8 @@ node tests/run.mjs           # 본문 해시와 핵심 로직 점검
 
 | 로그인 | 돌아오는 주소(콘솔에 똑같이 등록) |
 |---|---|
-| Google | `https://craftburgers1.github.io/bible-hymnal/` |
-| 카카오 | `https://craftburgers1.github.io/bible-hymnal/auth-kakao.html` (받은 값을 앱으로 넘기는 쪽지 한 장. 선캐시와 서비스워커에서 제외) |
+| Google | `https://biblebyme.com/` |
+| 카카오 | `https://biblebyme.com/auth-kakao.html` (받은 값을 앱으로 넘기는 쪽지 한 장. 선캐시와 서비스워커에서 제외) |
 
 - 서버를 고치면 다시 배포합니다: `cd functions && npm install`, `firebase deploy --only functions:bible-hymnal,firestore --project <프로젝트 ID>`
 - `functions/.env`(커밋되지 않음): `KAKAO_REST_KEY`, `GOOGLE_CLIENT_ID`. 앱 주소가 바뀌면 `APP_ORIGIN`, `KAKAO_REDIRECT_URI`와 두 콘솔의 등록 주소도 바꿉니다.

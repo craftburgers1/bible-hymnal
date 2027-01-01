@@ -29,7 +29,7 @@ export function tickTrial() { // 1초 시계가 부른다
 }
 
 // ── 초대 ──
-export const INVITE_TEXT = "함께 말씀 읽고 기도해요. 광고 없이 무료로 여는 성경·찬송 앱이에요.";
+export const INVITE_TEXT = "함께 말씀 읽고 기도해요. ‘성경곁에’는 광고 없이 매일 읽어주는 성경·찬송 앱이에요.";
 const loggedIn = () => { try { return !!localStorage.getItem("bh-auth"); } catch { return false; } };
 export function inviteSheet() {
   const ready = authReady(), both = PLUS.TRIAL_DAYS + PLUS.INVITEE_BONUS_DAYS;

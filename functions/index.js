@@ -14,8 +14,8 @@ initializeApp();
 const KAKAO_CLIENT_SECRET = defineSecret("KAKAO_CLIENT_SECRET");
 const KAKAO_REST_KEY = defineString("KAKAO_REST_KEY");
 const GOOGLE_CLIENT_ID = defineString("GOOGLE_CLIENT_ID");
-const APP_ORIGIN = defineString("APP_ORIGIN", { default: "https://craftburgers1.github.io" });
-const KAKAO_REDIRECT_URI = defineString("KAKAO_REDIRECT_URI", { default: "https://craftburgers1.github.io/bible-hymnal/auth-kakao.html" });
+const APP_ORIGIN = defineString("APP_ORIGIN", { default: "https://biblebyme.com" });
+const KAKAO_REDIRECT_URI = defineString("KAKAO_REDIRECT_URI", { default: "https://biblebyme.com/auth-kakao.html" });
 
 // 보상 일수. js/plus.js와 같아야 하며 시험(tests/run.mjs)이 확인한다.
 const INVITE_DAYS = 3, INVITEE_BONUS_DAYS = 3;
@@ -25,8 +25,11 @@ const opts = { region: "asia-northeast3", maxInstances: 5 };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const db = () => getFirestore();
 
+// 앱을 여는 주소들. 마지막은 옛 주소를 쓰는 분들이 옮겨 올 때까지만 둔다
+const ORIGINS = ["https://biblebyme.com", "https://www.biblebyme.com", "https://craftburgers1.github.io"];
 const serve = (o, fn) => onRequest({ ...opts, ...o }, async (req, res) => {
-  res.set("Access-Control-Allow-Origin", APP_ORIGIN.value()).set("Vary", "Origin");
+  const from = req.headers.origin;
+  res.set("Access-Control-Allow-Origin", ORIGINS.includes(from) ? from : APP_ORIGIN.value()).set("Vary", "Origin");
   if (req.method === "OPTIONS") return void res.set("Access-Control-Allow-Headers", "Content-Type, Authorization").set("Access-Control-Allow-Methods", "POST").status(204).send("");
   if (req.method !== "POST") return void res.status(405).json({ error: "method" });
   try { res.json(await fn(req)); } catch (e) {
@@ -107,7 +110,7 @@ export const deleteAccount = serve({}, async (req) => {
 // ── 말씀 알림 ── 구독 주소·키·토큰은 어디에도 기록하지 않는다
 const VAPID_PRIVATE_KEY = defineSecret("VAPID_PRIVATE_KEY");
 const VAPID_PUBLIC_KEY = "BIk3EcSdUCD1L8aoW3UFdAyXxkIaZf-0IuA37Qe8UuoBuyIynYXvdidgy_d3lHx7n4aMB7W7LUD7FhQ1GdOavOs"; // js/push.js와 같아야 한다
-const VAPID_SUBJECT = "https://craftburgers1.github.io/bible-hymnal/";
+const VAPID_SUBJECT = "https://biblebyme.com/";
 const subs = () => db().collection("pushSubs");
 
 export const savePushToken = serve({}, async (req) => {

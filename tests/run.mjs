@@ -142,8 +142,19 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   const f = readFileSync(new URL("../functions/index.js", import.meta.url), "utf8"), html = readFileSync(new URL("../index.html", import.meta.url), "utf8"), sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.equal(FC.authReady(), true);
   assert.equal(html.match(/connect-src[^;]*/)[0], `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://${FC.FUNCTIONS_REGION}-${FC.FIREBASE.projectId}.cloudfunctions.net`);
-  const back = readFileSync(new URL("../auth-kakao.html", import.meta.url), "utf8"); assert.ok(back.includes('location.replace("./" + location.search)') && f.includes('/bible-hymnal/auth-kakao.html"') && !f.includes("APP_URL")); assert.ok(!sw.match(/SHELL = (\[.*?\])/)[1].includes("auth-kakao") && sw.includes('endsWith("/auth-kakao.html")) return')); assert.ok(!/functions\/|firestore/.test(sw));
+  const back = readFileSync(new URL("../auth-kakao.html", import.meta.url), "utf8"); assert.ok(back.includes('location.replace("./" + location.search)') && f.includes('"https://biblebyme.com/auth-kakao.html"') && !f.includes("APP_URL")); assert.ok(!sw.match(/SHELL = (\[.*?\])/)[1].includes("auth-kakao") && sw.includes(String.raw`/\/(auth-kakao|privacy|account-delete)(\.html)?$/.test(u.pathname)) return`)); assert.ok(!/functions\/|firestore/.test(sw));
   assert.ok(f.includes(`INVITE_DAYS = ${PLUS.INVITE_DAYS}, INVITEE_BONUS_DAYS = ${PLUS.INVITEE_BONUS_DAYS}`) && f.includes(`CODE = ${G.CODE}`) && f.includes('defineSecret("KAKAO_CLIENT_SECRET")') && !/KAKAO_CLIENT_SECRET\s*[:=]\s*["'`]/.test(f));
+}
+// ── 이름과 주소 ──
+{
+  const rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8"), T = "성경곁에 - 매일 읽어주는 성경", m = JSON.parse(rd("manifest.webmanifest")), html = rd("index.html"), f = rd("functions/index.js");
+  assert.deepEqual([m.name, m.short_name, m.id, m.start_url, m.scope], [T, "성경곁에", "/", "/", "/"]); assert.ok(m.shortcuts.every((s) => s.url.startsWith("/#/")) && m.icons.every((i) => i.src.startsWith("/icons/")));
+  assert.ok(html.includes(`<title>${T}</title>`) && html.includes('og:url" content="https://biblebyme.com/"') && html.includes('og:image" content="https://biblebyme.com/icons/og.png"') && html.includes('apple-mobile-web-app-title" content="성경곁에"')); assert.equal(rd("CNAME"), "biblebyme.com\n");
+  const pages = ["privacy.html", "account-delete.html"], ui = ["index.html", "manifest.webmanifest", "auth-kakao.html", "sw.js", ...pages, ...readdirSync(new URL("../js", import.meta.url)).map((n) => `js/${n}`)];
+  for (const p of [...ui, "README.md", "functions/push.js", "functions/index.js", "tools/build_app.py"]) assert.ok(!rd(p).includes("말씀과" + " 찬송"), p); for (const p of ui) assert.ok(!/craftburgers/i.test(rd(p)), p);
+  for (const p of pages) assert.ok(rd(p).includes("topmaner2@gmail.com") && !/<script|https?:\/\/(?!biblebyme\.com)/.test(rd(p)), p);
+  globalThis.location = new URL("https://biblebyme.com/?x=1#/me"); assert.equal(inviteUrl("ABC2345"), "https://biblebyme.com/?ref=ABC2345"); delete globalThis.location;
+  for (const o of ["https://biblebyme.com", "https://www.biblebyme.com"]) assert.ok(f.includes(`"${o}"`)); assert.ok(f.includes("ORIGINS.includes(from) ? from : APP_ORIGIN.value()") && f.includes('VAPID_SUBJECT = "https://biblebyme.com/"'));
 }
 // ── 말씀 알림 ──
 {

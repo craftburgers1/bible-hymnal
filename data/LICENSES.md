@@ -64,3 +64,16 @@ Noto Serif CJK KR Regular의 부분집합, SIL Open Font License 1.1 (`fonts/OFL
 금빛 문양 네 점(십자가, 비둘기, 별, 감람 가지), 배지, 열두 마음 아이콘은 이 프로젝트에서 코드로 직접 그렸습니다. 기존 성화나 명화를 쓰지 않았습니다.
 
 마음 묻기의 답변, 묵상, 기도(`tools/topics.json`), 낱말 풀이(`tools/glossary.json`), 아이콘과 화면은 이 프로젝트에서 새로 만들었습니다. 답변과 낱말 풀이는 AI의 도움으로 작성했으며, 목회자나 신학 전공자의 감수를 아직 받지 않았습니다.
+
+## 6. 읽어주는 목소리: `vendor/`
+
+| 구성 요소 | 파일 | 라이선스 |
+|---|---|---|
+| PulipTTS(풀잎TTS) v1.0.0, heavyrain39 — https://github.com/heavyrain39/PulipTTS | `vendor/pulip/` (INT8 모델, `korean-g2p.js`) | Apache-2.0 (`vendor/pulip/LICENSE`, `NOTICE`) |
+| ONNX Runtime Web 1.20.1, Microsoft — https://github.com/microsoft/onnxruntime | `vendor/ort/` | MIT (`vendor/ort/LICENSE`) |
+
+- 모델은 공식 저장소의 gzip 파일을 그대로 두었고, 푼 내용의 SHA-256이 공식 배포값 `b3c7a7da…89ad`와 같은지 내려받을 때와 `tests/run.mjs`에서 확인합니다. 발음 변환기도 고치지 않았습니다. ONNX Runtime의 wasm은 gzip으로 묶기만 했습니다. `js/pulip-worker.js`의 앞뒤 무음 정리는 공식 예제(`docs/js/worker.js`, Apache-2.0)를 바탕으로 썼습니다.
+- NOTICE에 적힌 제3자 고지: tiny-voca 구조(Apache-2.0, n4ze3m/tiny-voca), Qwen3-TTS로 글 설명만으로 설계한 합성 학습 음성(Apache-2.0, QwenLM/Qwen3-TTS).
+- **가상 음성 고지**: 풀잎·서리·바람은 컴퓨터가 만든 가상의 목소리입니다. 실존 인물의 녹음이나 복제가 아닙니다.
+- **캐릭터 그림은 Apache-2.0에 들어 있지 않아 이 저장소에 넣지 않았습니다.** 앞으로도 넣지 않습니다.
+- 읽는 글은 기기 밖으로 나가지 않습니다.

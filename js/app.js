@@ -10,6 +10,7 @@ import * as H from "./habit.js";
 import { cleanName, prayerICS } from "./daily.js";
 import { appUrl } from "./plus.js";
 import * as T from "./tts.js";
+import * as P from "./pulip.js";
 import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, copyText, calm } from "./ui.js";
 
 const main = $("#main"), view = $("#view");
@@ -107,6 +108,7 @@ async function verseSheet(b, c, v) {
   const words = Object.keys(D.glossary).filter((w) => t.includes(w)).sort((x, y) => y.length - x.length).filter((w, i, l) => !l.slice(0, i).some((x) => x.includes(w)));
   const el = openSheet(`<h2>${refName(r)}</h2><p class="scr">${esc(t)}</p>
   <div class="hls" role="group" aria-label="형광펜">${Object.entries(HL).map(([k, n]) => `<button class="dot hl-${k}" data-a="hl" data-id="${id}" data-c="${k}" aria-pressed="${S.hl[id] === k}" aria-label="${n} 형광펜"></button>`).join("")}<button class="dot none" data-a="hl" data-id="${id}" data-c="" aria-label="형광펜 지우기">${icon("x")}</button></div>
+  <div class="two say"><button class="btn soft" data-a="say-verse" data-v="${v}" data-one="1">${icon("sound")}이 절 듣기</button><button class="btn soft" data-a="say-verse" data-v="${v}">${icon("play")}이 절부터 듣기</button></div>
   <div class="acts"><button data-a="bm" data-id="${id}" aria-pressed="${!!S.bm[id]}">${icon("mark")}책갈피</button><button data-a="memo" data-r="${r}">${icon("pen")}메모</button><button data-a="card" data-r="${r}">${icon("card")}카드</button><button data-a="copy" data-r="${r}">${icon("copy")}복사</button><button data-a="share" data-r="${r}">${icon("share")}공유</button></div>
   ${S.memo[id] ? `<div class="medit"><small>내 묵상</small><p class="memo">${esc(S.memo[id].t)}</p></div>` : ""}
   ${words.length ? `<h3>낱말 풀이</h3><dl class="gloss">${words.map((w) => `<dt>${w}</dt><dd>${esc(D.glossary[w])}</dd>`).join("")}</dl>` : ""}
@@ -246,37 +248,66 @@ T.hook("bible", {
     const r = v.getBoundingClientRect(), low = bar.getBoundingClientRect().top - 16;
     if (!quiet && (r.top < 70 || r.bottom > low)) main.scrollBy({ top: r.top - Math.max(80, (low - r.height) / 3), behavior: calm() ? "auto" : "smooth" });
   },
+  async ahead() { const to = nextChapter(); return to && (await chapter(...to)).v.find(Boolean); },
   async onEnd() {
-    let { b, c } = here;
-    if (!S.set.next) return null;
-    if (c < D.books[b - 1].v.length) c++; else if (b < 66) { b++; c = 1; } else return null;
+    const to = nextChapter();
+    if (!to) return null;
+    const [b, c] = to;
     history.replaceState(null, "", `#/bible/${b}/${c}`); // 여러 장을 들어도 뒤로가기 한 번이면 처음 자리로
     await route({ reading: true });
     return here.b === b && here.c === c ? T.packItems(verses()) : null;
   },
   onStop() { $("#player")?.remove(); document.body.classList.remove("reading"); $$(".v.now").forEach((e) => e.classList.remove("now")); },
 });
+function nextChapter() {
+  const { b, c } = here;
+  return !S.set.next ? null : c < D.books[b - 1].v.length ? [b, c + 1] : b < 66 ? [b + 1, 1] : null;
+}
 function verses() { return $$(".scripture .v", view).map((e) => ({ v: +e.dataset.v, no: $("sup", e).textContent, text: $(".t", e).textContent })); }
 function voiceSheet() {
-  const s = S.set, seg = (k, list) => `<div class="seg">${list.map(([v, l]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${l}</button>`).join("")}</div>`;
+  const s = S.set, seg = (k, list, wide = "") => `<div class="seg ${wide}" role="group">${list.map(([v, l]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${l}</button>`).join("")}</div>`;
   const el = openSheet(`<h2>읽어주기</h2><p class="scr preview">여호와는 나의 목자시니 <br>내가 부족함이 없으리로다</p>${T.listenBtn("preview", ".sheet .preview", "들어 보기")}
-  <div class="row"><span class="grow">속도</span>${seg("rate", T.RATES.map((r) => [r, `${r.toFixed(1)}배`]))}</div><div id="vo"></div>
+  ${seg("engine", [["pulip", "자연스러운 음성<small>풀잎TTS</small>"], ["device", "휴대폰 기본 음성<small>내려받기 없음</small>"]], "wide two-line")}<div id="vo"></div>
+  <div class="row"><span class="grow">속도</span>${seg("rate", T.RATES.map((r) => [r, `${r.toFixed(1)}배`]))}</div>
   <div class="row"><span class="grow">다음 장 이어 듣기</span>${seg("next", [[true, "켜기"], [false, "끄기"]])}</div>
-  <p class="fine" id="vn">휴대폰에 들어 있는 한국어 음성으로 읽어요. 무음 모드라면 소리가 나지 않을 수 있어요.</p>`, { label: "읽어주기", onClose: () => { T.stop(); if (location.hash === "#/me") refresh(); } });
-  T.ready().then((ok) => {
-    if (!el.isConnected) return;
-    if (!ok) { $("#vn", el).textContent = `${T.NO_VOICE}. 휴대폰 설정에서 한국어 음성을 내려받거나 크롬·사파리로 열어 보세요.`; return; }
-    const l = T.koVoices();
-    if (l.length > 1) $("#vo", el).innerHTML = `<label class="row"><span class="grow">목소리</span><select id="vs">${l.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voice ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>`;
-  });
+  <p class="fine" id="vn"></p>`, { label: "읽어주기", onClose: () => { T.stop(); if (location.hash === "#/me") refresh(); } });
+  const vo = $("#vo", el), vn = $("#vn", el);
+  const draw = async () => {
+    if (s.engine === "pulip") {
+      vo.innerHTML = `<div class="row"><span class="grow">목소리</span>${seg("tone", P.TONES.map((n, i) => [i, n]))}</div><div class="row" id="vfile"></div>`;
+      vn.textContent = P.supported() ? "컴퓨터가 만든 가상의 목소리예요. 이 기기 안에서 소리를 만들고, 읽는 글은 밖으로 나가지 않아요." : "이 기기에서는 자연스러운 음성을 쓸 수 없어요. 휴대폰 기본 음성을 골라 주세요.";
+      $("#vfile", el).addEventListener("paint", file);
+      return file();
+    }
+    vo.innerHTML = ""; vn.textContent = "휴대폰에 들어 있는 한국어 음성으로 읽어요. 무음 모드라면 소리가 나지 않을 수 있어요.";
+    const ok = await T.ready(), l = T.koVoices();
+    if (!el.isConnected || s.engine !== "device") return;
+    if (!ok) vn.textContent = `${T.NO_VOICE}. 휴대폰 설정에서 한국어 음성을 내려받거나 크롬·사파리로 열어 보세요.`;
+    else if (l.length > 1) vo.innerHTML = `<label class="row"><span class="grow">목소리</span><select id="vs">${l.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voice ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>`;
+  };
+  const file = async () => {
+    const box = $("#vfile", el), n = T.loadingPart(), pc = Math.floor(n * 100);
+    if (!box) return;
+    if (n >= 0) {
+      if (!$("progress", box)) box.innerHTML = `<span class="grow"><strong></strong><progress max="100" aria-label="음성 내려받기"></progress></span><button class="lbtn" data-a="voice-cancel">취소</button>`;
+      $("strong", box).textContent = n < 1 ? `내려받는 중 ${pc}%` : "여는 중"; $("progress", box).value = pc;
+      return;
+    }
+    const size = await P.stored();
+    if (T.loadingPart() >= 0 || !box.isConnected) return;
+    box.innerHTML = size ? `<span class="grow"><strong>음성 파일</strong><small>${T.MB} 저장됨 · 인터넷 없이도 들려요</small></span><button class="lbtn" data-a="voice-del">음성 파일 삭제</button>` : `<span class="grow"><strong>음성 파일</strong><small>처음 한 번만 ${T.MB}</small></span><button class="lbtn" data-a="voice-get" ${P.supported() ? "" : "disabled"}>음성 내려받기</button>`;
+  };
+  draw();
   el.addEventListener("click", (e) => {
     const b = e.target.closest("[data-k]");
     if (!b) return;
-    if (b.dataset.k === "rate") T.setRate(+b.dataset.v); else { s.next = b.dataset.v === "true"; save(); }
+    const { k, v } = b.dataset;
+    if (k === "rate") T.setRate(+v); else if (k === "tone") T.setTone(+v); else if (k === "engine") { T.setEngine(v); draw(); } else { s.next = v === "true"; save(); }
     $$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", x === b));
   });
   el.addEventListener("change", (e) => { if (e.target.id === "vs") T.setVoice(e.target.value); });
 }
+const repaintFile = () => $("#vfile")?.dispatchEvent(new Event("paint"));
 
 // ── 묻기 ──
 let askNo = 0;
@@ -321,6 +352,10 @@ const A = {
   wise: (d) => { H.wiseDone(d.kind, d.c); refresh(); },
   pick: (d, el) => H.pickOption(+d.i, el), qnext: () => route(),
   listen: (d, el) => T.listen(el), unlisten: T.stop, rate: T.nextRate, voice: voiceSheet,
+  "say-verse": (d) => { const l = verses(), i = l.findIndex((x) => x.v === +d.v); if (i < 0) return; T.play("bible", T.packItems(d.one ? [l[i]] : l.slice(i)), !!d.one); dismiss(); },
+  "voice-get": () => T.fetchVoice().then(repaintFile, (e) => { repaintFile(); if (e.message !== "cancel") toast("음성을 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요"); }),
+  "voice-cancel": T.cancelLoad, "voice-retry": () => T.answer(false), "voice-plain": () => T.answer(true), "voice-no": T.closeAsk,
+  "voice-del": async () => { T.stop(); await P.remove(); repaintFile(); toast("음성 파일을 지웠어요"); },
   "auto-next": (d, el) => { S.set.next = !S.set.next; save(); el.setAttribute("aria-pressed", S.set.next); },
   cal: (d) => { H.moveMonth(+d.n); refresh(); }, "cal-day": (d) => { H.chooseDay(d.k); refresh(); },
   name: () => openSheet(H.nameSheet(), { label: "기도문에 들어가는 이름" }),

@@ -1,7 +1,7 @@
 // 기록은 이 기기의 localStorage에만 저장한다. 서버 전송 없음.
 const KEY = "bh1";
 const DEFAULTS = {
-  set: { theme: "auto", fs: 19, lh: 1.95, serif: true, gloss: true, hfs: 20, hlh: 1.8, align: "center", rate: 1, voice: "", next: true },
+  set: { theme: "auto", fs: 19, lh: 1.95, serif: true, gloss: true, hfs: 20, hlh: 1.8, align: "center", rate: 1, voice: "", next: true, engine: "pulip", tone: 1 },
   last: null, hl: {}, bm: {}, memo: {}, read: {}, days: {}, fav: [], plans: {}, seen: false,
   // 습관: 날짜별 기도(m·d·n), 마친 퀴즈, 읽은 잠언 장·시편 편, 최근 읽은 장, 풀던 문제, 기도문에 넣을 이름
   pray: {}, quiz: {}, prov: {}, psalm: {}, recent: [], qz: null, name: "", asked: false,
@@ -17,6 +17,8 @@ export function sanitize(raw) {
   if (isObj(raw.set)) for (const k in out.set) if (typeof raw.set[k] === typeof out.set[k]) out.set[k] = raw.set[k];
   if (!["auto", "light", "dark"].includes(out.set.theme)) out.set.theme = "auto";
   if (![0.8, 1, 1.2].includes(out.set.rate)) out.set.rate = 1;
+  if (!["pulip", "device"].includes(out.set.engine)) out.set.engine = "pulip";
+  if (![0, 1, 2].includes(out.set.tone)) out.set.tone = 1;
   out.set.voice = out.set.voice.slice(0, 200);
   if (!["left", "center"].includes(out.set.align)) out.set.align = "center";
   if (isObj(raw.last) && num(raw.last.b) && num(raw.last.c)) out.last = { b: raw.last.b, c: raw.last.c, v: num(raw.last.v) ? raw.last.v : 1 };

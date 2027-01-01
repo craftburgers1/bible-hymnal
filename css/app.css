@@ -181,3 +181,9 @@ textarea{width:100%;border:0;border-radius:18px;background:var(--sunk);padding:1
 .reading #view{padding-bottom:calc(178px + env(safe-area-inset-bottom))}.reading #toast{bottom:calc(144px + env(safe-area-inset-bottom))}
 select{max-width:58%;min-height:44px;border:0;border-radius:99px;background:var(--sunk);color:var(--ink);font:inherit;font-size:14.5px;padding:0 14px}
 .bar-l>h1{min-width:0}.bar-r{flex:none}
+/* 음성 준비 쪽지와 설정 */
+#vnote{position:fixed;left:50%;bottom:calc(142px + env(safe-area-inset-bottom));z-index:16;width:min(100% - 24px,460px);padding:18px 20px;transform:translateX(-50%);border-radius:24px;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px color-mix(in srgb,#d3b483 60%,transparent),0 12px 34px #0004;font-size:15.5px;line-height:1.5;animation:fade .3s}
+#vnote p[role]{padding-right:40px}#vnote b{color:var(--acc);font-variant-numeric:tabular-nums}#vnote .fine{margin:0}#vnote>.ic{position:absolute;top:6px;right:6px}#vnote .two{margin-top:10px}
+progress{display:block;width:100%;height:6px;margin:10px 0;border:0;border-radius:9px;overflow:hidden;background:var(--sunk);-webkit-appearance:none;appearance:none}progress::-webkit-progress-bar{background:var(--sunk)}progress::-webkit-progress-value{background:#c9a566;border-radius:9px;transition:width .2s}progress::-moz-progress-bar{background:#c9a566}
+.two-line{border-radius:22px;margin:6px 0 4px}.two-line button{min-height:54px;padding:6px 8px;border-radius:19px;line-height:1.3}.two-line small{display:block;font-size:12px;font-weight:400;color:var(--soft)}#vfile progress{margin:6px 0 0}#vfile .lbtn{flex:none}
+.say{margin:10px 0 12px}.say .i{width:19px;height:19px}.lsn.wait .lbtn:first-child .i{animation:wait 1.1s ease-in-out infinite alternate}@keyframes wait{to{opacity:.25}}

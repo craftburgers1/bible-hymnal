@@ -1,6 +1,8 @@
 // node tests/run.mjs — 데이터 무결성과 핵심 로직 점검
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { gunzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 const J = (p) => JSON.parse(readFileSync(new URL(`../data/${p}`, import.meta.url)));
 const { D, parseRef, cho, readRef, findHymns, hymnsFor } = await import("../js/data.js");
@@ -117,6 +119,24 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, INVIT
 const V = await import("../js/tts.js");
 D.books.forEach((b, i) => J(`search/${i + 1}.json`).flat().filter(Boolean).forEach((t) => { const p = V.splitText(t); assert.equal(p.join(" "), t.trim().split(/\s+/).join(" ")); assert.ok(p.every((x) => x.length <= 70), t); }));
 assert.deepEqual(V.splitText("감사합니다. 오늘도 함께해 주세요! 아멘"), ["감사합니다.", "오늘도 함께해 주세요!", "아멘"]); assert.deepEqual(V.splitText("  "), []);
+assert.equal(V.spoken("시편 119편 105절, 3장 10절, 70명, 5000명, 1,000"), "시편 백십구편 백오절, 삼장 십절, 70명, 오천명, 1,000");
+assert.equal(V.sayRef("빌립보서 4:6-7"), "빌립보서 4장 6절에서 7절");
+// ── 풀잎TTS ── 파일이 공식 배포본 그대로인지, 모든 절이 발음으로 바뀌는지, 실제로 소리가 나는지
+const PU = await import("../js/pulip.js"), G2P = createRequire(import.meta.url)("../vendor/pulip/korean-g2p.js"), raw = PU.FILES.map((f) => { const gz = readFileSync(new URL(`../vendor/${f.url}`, import.meta.url)), b = gunzipSync(gz); assert.equal(gz.length, f.size); assert.equal(createHash("sha256").update(b).digest("hex"), f.sha); return b; });
+let spokenN = 0;
+const speakable = (t) => V.splitText(V.spoken(t)).forEach((x) => { const { ids, stress } = G2P.phonemize(x); assert.ok(ids.length > 2 && ids.length === stress.length && ids.every((n) => n >= 3 && n !== 4 && n <= 141 || n === 1 || n === 2), x); });
+D.books.forEach((b, i) => J(`search/${i + 1}.json`).forEach((ch) => ch.forEach((t) => { spokenN++; if (t) speakable(t); }))); // 빈 절은 앞 절에 합쳐진 번호
+assert.equal(spokenN, 31101);
+for (const f of ["devotional", "quiz"]) JSON.stringify(J(`${f}.json`)).match(/"[^"]*[가-힣][^"]*"/g).forEach((x) => speakable(x.slice(1, -1)));
+assert.ok(!readdirSync(new URL("../vendor", import.meta.url), { recursive: true }).some((f) => /\.(webp|png|jpe?g|svg|gif)$/i.test(f))); // 캐릭터 그림은 쓸 수 없다
+assert.ok(!PU.CACHE.startsWith("bh-") && !/vendor/.test(readFileSync(new URL("../sw.js", import.meta.url), "utf8").match(/SHELL = (\[.*?\])/)[1]));
+{
+  const ort = await import("../vendor/ort/ort.wasm.min.mjs"), { ids, stress } = G2P.phonemize("여호와는 나의 목자시니");
+  Object.assign(ort.env.wasm, { numThreads: 1, wasmPaths: new URL("../vendor/ort/", import.meta.url).href, wasmBinary: raw[1] });
+  const s = await ort.InferenceSession.create(raw[0], { executionProviders: ["wasm"] }), I = (a, d = [1, a.length]) => new ort.Tensor("int64", BigInt64Array.from(a, BigInt), d), F = (v) => new ort.Tensor("float32", Float32Array.of(v), [1]);
+  for (const v of [0, 1, 2]) { const { data } = (await s.run({ tokens: I(ids), stress: I(stress), voice: I([v], [1]), speed: F(1), pitch_shift: F(0), pitch_range: F(1) })).audio; assert.ok(data.length > 24000 && data.length < 96000 && data.some((x) => Math.abs(x) > 0.1)); }
+}
+{ const s = sanitize({ set: { engine: "x", tone: 7 } }).set; assert.deepEqual([s.engine, s.tone], ["pulip", 1]); const t = sanitize({ set: { engine: "device", tone: 2 } }).set; assert.deepEqual([t.engine, t.tone], ["device", 2]); }
 assert.equal(V.sayRef("빌립보서 4:6-7 "), "빌립보서 4장 6절에서 7절"); assert.equal(V.sayRef("시편 23:1"), "시편 23편 1절");
 assert.deepEqual(V.koVoices([{ lang: "ko-KR" }, { lang: "ko_KR" }, { lang: "en-US" }, { lang: "kok-IN" }, { lang: "ko" }]).length, 3);
 { const g = (set) => { const s = sanitize({ set }).set; return [s.rate, s.voice, s.next]; }; assert.deepEqual(g({ rate: 1.2, voice: "x", next: false }), [1.2, "x", false]); assert.deepEqual(g({ rate: 9, voice: 3, next: "y" }), [1, "", true]); assert.deepEqual(g({}), [1, "", true]); }

@@ -165,11 +165,11 @@ export function me() {
   <h2 class="sec">설정</h2><div class="card list">
     <div class="row"><span class="grow"><strong>화면 색</strong></span><div class="seg">${[["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]].map(([k, l]) => `<button data-a="set-theme" data-t="${k}" aria-pressed="${S.set.theme === k}">${l}</button>`).join("")}</div></div>
     <button class="row" data-a="type"><span class="grow"><strong>글자 크기와 줄 간격</strong></span>${icon("right")}</button>
-    <button class="row" data-a="voice"><span class="grow"><strong>읽어주기</strong><small>속도 ${S.set.rate.toFixed(1)}배 · 다음 장 이어 듣기 ${S.set.next ? "켜짐" : "꺼짐"}</small></span>${icon("sound")}</button>
+    <button class="row" data-a="voice"><span class="grow"><strong>읽어주기</strong><small>${S.set.engine === "pulip" ? "자연스러운 음성" : "휴대폰 기본 음성"} · 속도 ${S.set.rate.toFixed(1)}배 · 다음 장 이어 듣기 ${S.set.next ? "켜짐" : "꺼짐"}</small></span>${icon("sound")}</button>
     <button class="row" data-a="offline"><span class="grow"><strong>성경 전체를 이 기기에 저장</strong><small id="off">인터넷 없이도 읽기 · 저장 공간 약 4.5MB (내려받기 약 1.3MB)</small></span>${icon("down")}</button>
     <button class="row" data-a="export"><span class="grow"><strong>내 기록 백업 파일 만들기</strong><small>기기를 바꾸거나 브라우저를 비우기 전에</small></span>${icon("share")}</button>
     <label class="row"><span class="grow"><strong>백업 파일 불러오기</strong><small>지금 기록을 백업 내용으로 바꿔요</small></span><input id="imp" class="vh" type="file" accept="application/json,.json">${icon("down")}</label></div>
-  <h2 class="sec">출처와 저작권</h2><div class="card about"><p><b>약속</b> 성경과 찬송가 원문 읽기는 영구 무료입니다. 광고는 넣지 않습니다.</p><p><b>성경</b> 성경전서 개역한글판(1961), 대한성서공회. 저작재산권 보호기간이 2011년 12월 31일 끝났습니다. 본문은 바꾸지 않았습니다.</p><p><b>찬송</b> 『신편찬송가』(1935) 가운데 원작자의 저작권 만료를 확인한 ${D.hymns.length}곡. 원문 출처는 위키문헌입니다.</p><p><b>관련 구절</b> OpenBible.info (CC BY 4.0). 성구 표기를 개역한글판에 맞추고 상위 6개만 담았습니다.</p><p><b>새로 쓴 글</b> 묵상, 기도문, 퀴즈 문제는 AI의 도움으로 쓴 참고용 글이며 아직 목회자의 감수를 받지 않았습니다.</p><p><b>개인정보</b> 회원가입, 광고, 추적이 없습니다. 모든 기록은 이 기기에만 저장됩니다.</p></div>`;
+  <h2 class="sec">출처와 저작권</h2><div class="card about"><p><b>약속</b> 성경과 찬송가 원문 읽기는 영구 무료입니다. 광고는 넣지 않습니다.</p><p><b>성경</b> 성경전서 개역한글판(1961), 대한성서공회. 저작재산권 보호기간이 2011년 12월 31일 끝났습니다. 본문은 바꾸지 않았습니다.</p><p><b>찬송</b> 『신편찬송가』(1935) 가운데 원작자의 저작권 만료를 확인한 ${D.hymns.length}곡. 원문 출처는 위키문헌입니다.</p><p><b>읽어주는 목소리</b> 풀잎TTS(PulipTTS, Apache-2.0)와 ONNX Runtime Web(MIT). 컴퓨터가 만든 가상의 목소리이며, 읽는 글은 기기 밖으로 나가지 않습니다.</p><p><b>관련 구절</b> OpenBible.info (CC BY 4.0). 성구 표기를 개역한글판에 맞추고 상위 6개만 담았습니다.</p><p><b>새로 쓴 글</b> 묵상, 기도문, 퀴즈 문제는 AI의 도움으로 쓴 참고용 글이며 아직 목회자의 감수를 받지 않았습니다.</p><p><b>개인정보</b> 회원가입, 광고, 추적이 없습니다. 모든 기록은 이 기기에만 저장됩니다.</p></div>`;
 }
 export async function plan(id) {
   const p = getPlan(id), back = backBtn("#/me");

@@ -1,6 +1,6 @@
 """글꼴 부분집합, 아이콘, 서비스워커 생성.  사용: python3 tools/build_app.py <NotoSerifKR .otf/.ttc> [글꼴번호]
 필요: fonttools, brotli, playwright(아이콘 PNG)"""
-import hashlib, json, re, subprocess, sys
+import hashlib, json, re, shutil, subprocess, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -56,5 +56,8 @@ def csp():
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         font(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "0"); icons()
+    shutil.copyfile(ROOT / "data/devotional.json", ROOT / "functions/devotional.json")  # 알림 서버가 같은 말씀을 보내도록
+    books = json.loads((ROOT / "data/books.json").read_text(encoding="utf-8"))
+    (ROOT / "functions/books.json").write_text(json.dumps({b["a"]: b["n"] for b in books}, ensure_ascii=False), encoding="utf-8")
     csp()
     sw()

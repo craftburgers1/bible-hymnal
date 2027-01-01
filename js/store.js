@@ -1,4 +1,4 @@
-// 기록은 이 기기의 localStorage에만 저장한다. 서버 전송 없음.
+// 기록은 이 기기의 localStorage에만 저장한다. 말씀 알림을 켠 때의 시각(push)과 초대 코드만 서버로 간다.
 import { THEMES, CODE } from "./growth.js";
 const KEY = "bh1";
 const DEFAULTS = {
@@ -8,6 +8,8 @@ const DEFAULTS = {
   pray: {}, quiz: {}, prov: {}, psalm: {}, recent: [], qz: null, name: "", asked: false,
   // 자람과 초대: 체험을 시작한 때, 연속 보너스를 받은 때, 끝까지 들은 날, 내 초대 코드, 나를 초대한 코드
   trial: null, bonus: {}, heard: {}, code: "", ref: "",
+  // 말씀 알림: 때마다의 시각과 켬·끔, 배너를 숨겨 둘 때까지, 서버에 마지막으로 저장한 날
+  push: { times: { m: "06:00", d: "12:00", n: "21:00" }, enabled: { m: true, d: true, n: true }, hide: 0, synced: "" },
 };
 const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
 
@@ -55,6 +57,14 @@ export function sanitize(raw) {
   out.heard = pick(raw.heard, D, (v) => v === 1);
   if (CODE.test(raw.code)) out.code = raw.code;
   if (CODE.test(raw.ref) && raw.ref !== out.code) out.ref = raw.ref;
+  if (isObj(raw.push)) {
+    for (const k of ["m", "d", "n"]) {
+      if (/^([01]\d|2[0-3]):(00|30)$/.test(raw.push.times?.[k])) out.push.times[k] = raw.push.times[k];
+      if (typeof raw.push.enabled?.[k] === "boolean") out.push.enabled[k] = raw.push.enabled[k];
+    }
+    if (num(raw.push.hide) && raw.push.hide < Date.now() + 4 * 864e5) out.push.hide = raw.push.hide;
+    if (day(raw.push.synced)) out.push.synced = raw.push.synced;
+  }
   return out;
 }
 

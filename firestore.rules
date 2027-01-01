@@ -6,6 +6,8 @@ service cloud.firestore {
       allow get: if request.auth != null && request.auth.uid == uid;
       match /events/{id} { allow read: if request.auth != null && request.auth.uid == uid; }
     }
+    // 말씀 알림 구독은 서버 함수만 만진다. 아무도 읽거나 늘어놓을 수 없다.
+    match /pushSubs/{id} { allow read, write: if false; }
     match /{rest=**} { allow read, write: if false; }
   }
 }

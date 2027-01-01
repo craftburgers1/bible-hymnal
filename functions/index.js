@@ -6,6 +6,9 @@ import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { OAuth2Client } from "google-auth-library";
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import webpush from "web-push";
+import { subId, readSub, kst, isDue, payloadOf } from "./push.js";
 
 initializeApp();
 const KAKAO_CLIENT_SECRET = defineSecret("KAKAO_CLIENT_SECRET");
@@ -99,4 +102,43 @@ export const deleteAccount = serve({}, async (req) => {
   if (code) await db().doc(`invites/${code}`).delete();
   await getAuth().deleteUser(uid);
   return { ok: true };
+});
+
+// ── 말씀 알림 ── 구독 주소·키·토큰은 어디에도 기록하지 않는다
+const VAPID_PRIVATE_KEY = defineSecret("VAPID_PRIVATE_KEY");
+const VAPID_PUBLIC_KEY = "BIk3EcSdUCD1L8aoW3UFdAyXxkIaZf-0IuA37Qe8UuoBuyIynYXvdidgy_d3lHx7n4aMB7W7LUD7FhQ1GdOavOs"; // js/push.js와 같아야 한다
+const VAPID_SUBJECT = "https://craftburgers1.github.io/bible-hymnal/";
+const subs = () => db().collection("pushSubs");
+
+export const savePushToken = serve({}, async (req) => {
+  const sub = readSub(req.body);
+  if (!sub) throw fail(400, "subscription");
+  const uid = await userOf(req).catch(() => null), ref = subs().doc(subId(sub.endpoint)), now = Date.now();
+  await ref.set({ ...sub, tz: "Asia/Seoul", uid, updatedAt: now, ...(!(await ref.get()).exists && { createdAt: now }) }, { merge: true });
+  return { ok: true };
+});
+export const removePushToken = serve({}, async ({ body }) => {
+  if (typeof body?.endpoint !== "string" || !body.endpoint || body.endpoint.length > 2048) throw fail(400, "endpoint");
+  await subs().doc(subId(body.endpoint)).delete();
+  return { ok: true };
+});
+
+// 30분마다 깨어나, 지금이 고른 시각인 기기에만 하루 한 번씩 보낸다.
+export const sendDailyWordPush = onSchedule({ schedule: "*/30 * * * *", timeZone: "Asia/Seoul", region: opts.region, secrets: [VAPID_PRIVATE_KEY], maxInstances: 3, timeoutSeconds: 120 }, async (event) => {
+  const at = kst(event.scheduleTime), n = { sent: 0, gone: 0, failed: 0 };
+  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY.value());
+  // shortcut: 모든 구독을 한 번에 읽는다. 구독이 수만 건이 되면 시각별 조회로 바꿀 것
+  const jobs = (await subs().get()).docs.flatMap((doc) => ["m", "d", "n"].filter((k) => isDue(doc.data(), k, at)).map((k) => ({ doc, k })));
+  const send = async ({ doc, k }) => {
+    const { endpoint, keys } = doc.data();
+    try {
+      await webpush.sendNotification({ endpoint, keys }, JSON.stringify(payloadOf(k, at)), { TTL: 3600, urgency: "normal", timeout: 10000 });
+      n.sent++;
+      await doc.ref.update({ [`lastSent.${k}`]: at.today }); // 그사이 지운 구독을 되살리지 않도록 set이 아니라 update
+    } catch (e) {
+      if (e.statusCode === 404 || e.statusCode === 410) { n.gone++; await doc.ref.delete().catch(() => {}); } else n.failed++;
+    }
+  };
+  for (let i = 0; i < jobs.length; i += 50) await Promise.all(jobs.slice(i, i + 50).map(send));
+  console.log(`말씀 알림 ${at.today} ${at.hhmm}`, n);
 });

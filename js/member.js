@@ -30,12 +30,13 @@ export function tickTrial() { // 1초 시계가 부른다
 
 // ── 초대 ──
 export const INVITE_TEXT = "함께 말씀 읽고 기도해요. 광고 없이 무료로 여는 성경·찬송 앱이에요.";
+const loggedIn = () => { try { return !!localStorage.getItem("bh-auth"); } catch { return false; } };
 export function inviteSheet() {
   const ready = authReady(), both = PLUS.TRIAL_DAYS + PLUS.INVITEE_BONUS_DAYS;
   openSheet(`<h2>친구와 함께 걷기</h2><p class="lead">말씀 안에서 함께 걸을 친구를 초대해 보세요.</p>
   <button class="btn wide" data-a="invite">${icon("share")}카톡·문자로 초대하기</button><button class="btn soft wide" data-a="invite-copy">${icon("copy")}링크 복사</button>
   <p class="fine">버튼을 눌러 보내면 초대 링크가 자동으로 들어가요.</p>
-  <p class="fine">${ready ? `친구가 링크로 들어와 로그인하면, 두 분 모두 ${PLUS.INVITE_DAYS}일씩 더 열려요.` : `로그인이 열리면, 링크로 들어온 친구와 두 분 모두 ${PLUS.INVITE_DAYS}일씩 더 열려요.`}</p>${refNote()}
+  <p class="fine">${ready ? `친구가 링크로 들어와 로그인하면, 두 분 모두 ${PLUS.INVITE_DAYS}일씩 더 열려요.` : `로그인이 열리면, 링크로 들어온 친구와 두 분 모두 ${PLUS.INVITE_DAYS}일씩 더 열려요.`}</p>${ready && !loggedIn() ? '<p class="fine">먼저 로그인해 두시면 두 분 모두 받으실 수 있어요.</p>' : ""}${refNote()}
   <h3>어떻게 늘어나나요?</h3><ul class="pts"><li><span>처음 시작</span><b>${PLUS.TRIAL_DAYS}일</b></li><li><span>초대받은 친구 (${PLUS.TRIAL_DAYS}일 + 보너스 ${PLUS.INVITEE_BONUS_DAYS}일)</span><b>모두 ${both}일</b></li><li><span>초대한 나, 친구 한 명마다</span><b>+${PLUS.INVITE_DAYS}일</b></li>${Object.entries(PLUS.STREAK_BONUS).map(([n, d]) => `<li><span>${n}일 이어 걷기${S.bonus[n] ? " · 받았어요" : " · 한 번만"}</span><b>+${d}일</b></li>`).join("")}</ul>
   ${granted.invites ? `<p class="fine">지금까지 ${granted.invites}명이 함께 시작했어요.</p>` : ""}
   <section class="pbox"><h3>${icon("hope")}말씀 동행이 끝나면요?</h3><p>${PLUS.PAYWALL_ENABLED ? `월 ${won(PLUS.MONTH)} 또는 연 ${won(PLUS.YEAR)}으로 이어 갈 수 있어요.` : "지금은 잠기는 것 없이 모두 열려 있고, 결제도 받지 않아요."} 성경과 찬송가 원문은 언제까지나 무료이고, 광고는 넣지 않아요.</p>${PLUS.PAYWALL_ENABLED ? "" : `<p class="fine">나중에 구독을 시작한다면 월 ${won(PLUS.MONTH)}, 연 ${won(PLUS.YEAR)}을 생각하고 있어요. 그 전에 앱에서 먼저 알려 드릴게요.</p>`}</section>`, { label: "친구 초대" });

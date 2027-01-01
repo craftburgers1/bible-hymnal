@@ -145,6 +145,37 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   const back = readFileSync(new URL("../auth-kakao.html", import.meta.url), "utf8"); assert.ok(back.includes('location.replace("./" + location.search)') && f.includes('/bible-hymnal/auth-kakao.html"') && !f.includes("APP_URL")); assert.ok(!sw.match(/SHELL = (\[.*?\])/)[1].includes("auth-kakao") && sw.includes('endsWith("/auth-kakao.html")) return')); assert.ok(!/functions\/|firestore/.test(sw));
   assert.ok(f.includes(`INVITE_DAYS = ${PLUS.INVITE_DAYS}, INVITEE_BONUS_DAYS = ${PLUS.INVITEE_BONUS_DAYS}`) && f.includes(`CODE = ${G.CODE}`) && f.includes('defineSecret("KAKAO_CLIENT_SECRET")') && !/KAKAO_CLIENT_SECRET\s*[:=]\s*["'`]/.test(f));
 }
+// ── 말씀 알림 ──
+{
+  const N = await import("../js/push.js"), F = await import("../functions/push.js"), rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8"), idx = rd("functions/index.js");
+  // 기본 시각은 하루 세 때 기도와 같고, 30분 단위만 받는다
+  const P = sanitize(null).push; assert.deepEqual(P, { times: { m: "06:00", d: "12:00", n: "21:00" }, enabled: { m: true, d: true, n: true }, hide: 0, synced: "" }); for (const s of Y.SLOTS) assert.equal(+P.times[s.k].slice(0, 2), s.h);
+  assert.deepEqual([N.TIMES.length, N.TIMES[0], N.TIMES[1], N.TIMES[47]], [48, "00:00", "00:30", "23:30"]);
+  assert.deepEqual(sanitize({ push: { times: { m: "06:15", d: "13:30", n: 9 }, enabled: { m: false, d: "x" }, hide: 9e15, synced: "<b>" } }).push, { times: { m: "06:00", d: "13:30", n: "21:00" }, enabled: { m: false, d: true, n: true }, hide: 0, synced: "" });
+  // 상태와 문구
+  const st = (o) => N.stateOf({ ios: false, standalone: false, supported: true, permission: "default", subscribed: false, ...o });
+  assert.deepEqual([st({}), st({ permission: "denied" }), st({ permission: "granted" }), st({ permission: "granted", subscribed: true }), st({ supported: false }), st({ ios: true, supported: false }), st({ ios: true, standalone: true })], ["default", "denied", "off", "on", "unsupported", "ios", "default"]);
+  assert.deepEqual([["iPhone", 5], ["Macintosh", 5], ["Macintosh", 0], ["Android SamsungBrowser/25", 5], ["Android Chrome", 5]].map((a) => N.device(...a)), ["ios", "ios", "chrome", "samsung", "chrome"]);
+  assert.equal(N.summary("on", P), "아침 6:00 · 점심 12:00 · 저녁 21:00"); assert.equal(N.summary("off", P), "꺼짐"); assert.equal(N.summary("on", { ...P, enabled: { m: false, d: false, n: false } }), "꺼짐");
+  assert.deepEqual(["default", "on", "denied", "unsupported", undefined].map((s) => N.showBanner(s, P, 5)), [true, false, false, false, false]); assert.deepEqual([9, 10].map((t) => N.showBanner("default", { ...P, hide: 10 }, t)), [false, true]);
+  for (const [s, t, a] of [["default", "위쪽 창에서 [허용]을 눌러 주세요.", "push-on"], ["denied", "주소창 왼쪽의 자물쇠", "push-check"], ["ios", "[공유 → 홈 화면에 추가]를 해야", "ics"], ["on", "오늘부터 아침·점심·저녁 말씀이 도착해요.", "push-test"], ["unsupported", "이 브라우저에서는 알림을 보낼 수 없어요.", "ics"]]) { const h = N.statusHTML(s, P, "chrome"); assert.ok(h.includes(t) && h.includes(`data-a="${a}"`), s); }
+  // 서버: 받은 값 검사
+  const ok = { subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } }, times: P.times, enabled: P.enabled }, mod = (f) => { const b = structuredClone(ok); f(b); return F.readSub(b); };
+  assert.deepEqual(F.readSub({ ...ok, extra: 1 }), { ...ok.subscription, times: P.times, enabled: P.enabled });
+  for (const h of ["web.push.apple.com", "updates.push.services.mozilla.com", "wns2-par02p.notify.windows.com"]) assert.ok(mod((b) => { b.subscription.endpoint = `https://${h}/x`; }), h);
+  for (const e of ["http://fcm.googleapis.com/x", "https://evil.com/x", "https://fcm.googleapis.com.evil.com/x", "https://fcm.googleapis.com@evil.com/x", "https://fcm.googleapis.com:99/x", "https://localhost/x", `https://fcm.googleapis.com/${"a".repeat(2048)}`, 1]) assert.equal(mod((b) => { b.subscription.endpoint = e; }), null);
+  for (const f of [(b) => { b.times.m = "06:15"; }, (b) => { b.times.n = "24:00"; }, (b) => { delete b.times.d; }, (b) => { b.enabled.m = 1; }, (b) => { b.subscription.keys.auth = "a b"; }, (b) => { b.subscription.keys = null; }]) assert.equal(mod(f), null);
+  assert.equal(F.readSub(null), null); assert.equal(F.readSub([]), null); assert.match(F.subId("x"), /^[0-9a-f]{64}$/);
+  // 서버: 한국 시각, 늦게 깨어나도 같은 칸, 하루 한 번, 앱과 같은 절
+  assert.deepEqual(F.kst("2026-12-31T21:00:00Z"), { today: "2027-01-01", hhmm: "06:00" }); assert.deepEqual(F.kst("2027-01-01T03:04:59Z"), { today: "2027-01-01", hhmm: "12:00" }); assert.deepEqual(F.kst("2027-01-01T15:30:00Z"), { today: "2027-01-02", hhmm: "00:30" });
+  const at = { today: "2027-01-01", hhmm: "06:00" }; assert.deepEqual([F.isDue(ok, "m", at), F.isDue(ok, "d", at), F.isDue({ ...ok, lastSent: { m: "2027-01-01" } }, "m", at), F.isDue({ ...ok, lastSent: { m: "2026-12-31" } }, "m", at), F.isDue({ ...ok, enabled: { m: false } }, "m", at)], [true, false, false, true, false]);
+  for (let i = 0; i < 200; i++) for (const k of ["m", "d", "n"]) { const w = Y.prayerOf(dev, k, day(i)), p = F.payloadOf(k, { today: dayKey(day(i)) }); assert.deepEqual(F.wordOf(k, dayKey(day(i))), w); assert.equal(p.url, `./#/pray/${k}`); assert.ok(!/undefined/.test(p.body) && p.body.length <= 120 && Buffer.byteLength(JSON.stringify(p)) < 3000, p.body); }
+  assert.equal(F.refOf("애3:22-23"), "예레미야애가 3:22-23"); assert.equal(F.payloadOf("d", at).title, "점심 말씀 · 잠시 멈추고 숨을 골라요"); assert.equal(rd("functions/devotional.json"), rd("data/devotional.json"));
+  // 비공개키는 이름만, 공개키는 양쪽이 같게, 구독은 아무도 직접 못 읽게
+  assert.ok(idx.includes('defineSecret("VAPID_PRIVATE_KEY")') && !/VAPID_PRIVATE_KEY\s*[:=]\s*["'`]/.test(idx) && idx.includes(`"${N.VAPID_PUBLIC_KEY}"`)); assert.equal(Buffer.from(N.VAPID_PUBLIC_KEY, "base64url").length, 65);
+  for (const t of ["js/push.js", "functions/index.js", "functions/push.js"]) assert.ok(!(rd(t).match(/["'`][A-Za-z0-9_-]{43}["'`]/)), t); // 비공개키 길이의 문자열이 없다
+  assert.ok(!/console\.\w+\([^)]*(endpoint|keys|token)/i.test(idx)); assert.match(rd("firestore.rules"), /match \/pushSubs\/\{id\} \{ allow read, write: if false; \}/);
+}
 // 새 기록도 모양이 맞는 것만
 { const s = sanitize({ pray: { "2027-01-01": "mn", "2027-01-02": "mm", "2027-01-03": "<b>" }, quiz: { "2027-01-01": 1, x: 1 }, prov: { "2027-01-01": 32, "2027-01-02": 2 }, psalm: { "2027-01-01": 150 }, recent: ["40.3", "<i>", 5], qz: { d: "2027-01-01", i: 9 }, name: " 가나다라마바사아자차카타파하 " });
   assert.deepEqual([s.pray, s.quiz, s.prov, s.psalm, s.recent, s.qz, s.name], [{ "2027-01-01": "mn" }, { "2027-01-01": 1 }, { "2027-01-02": 2 }, { "2027-01-01": 150 }, ["40.3"], null, "가나다라마바사아자차카타"]); }

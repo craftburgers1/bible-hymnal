@@ -1,6 +1,22 @@
 // tools/build_app.py 가 만드는 파일. 직접 고치지 말 것.
 const V = "bh-__VERSION__", DATA = "bh-data", SHELL = __SHELL__;
 self.addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
+// 말씀 알림. 서버가 보낸 내용이 비었거나 깨졌어도 알림은 띄운다(안 띄우면 브라우저가 구독을 끊는다)
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data.json() || {}; } catch { /* 기본 문구를 쓴다 */ }
+  const icon = new URL("icons/icon-192.png", self.registration.scope).href, slot = ["m", "d", "n"].includes(d.slot) ? d.slot : "day";
+  e.waitUntil(self.registration.showNotification(String(d.title || "말씀과 찬송"), { body: String(d.body || "오늘의 말씀이 도착했어요."), icon, badge: icon, lang: "ko", tag: `bh-word-${slot}`, data: { url: d.url, slot } }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const scope = self.registration.scope, to = new URL(e.notification.data?.url || "./#/today", scope).href, url = to.startsWith(scope) ? to : scope;
+  e.waitUntil((async () => {
+    const w = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).find((c) => c.url.startsWith(scope));
+    if (w) try { return await (await w.navigate(url) || w).focus(); } catch { /* 옮길 수 없는 창이면 새로 연다 */ }
+    return self.clients.openWindow(url);
+  })());
+});
 // 본문 데이터(DATA)는 버전이 바뀌어도 남긴다. 본문은 변하지 않기 때문이다.
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("bh-") && k !== V && k !== DATA).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {

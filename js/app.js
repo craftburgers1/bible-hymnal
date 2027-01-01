@@ -12,6 +12,7 @@ import { appUrl, inviteUrl } from "./plus.js";
 import * as M from "./member.js";
 import { THEMES, LEVELS, refOf } from "./growth.js";
 import { authReady } from "./firebase-config.js";
+import * as N from "./push.js";
 import * as T from "./tts.js";
 import * as P from "./pulip.js";
 import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, copyText, calm } from "./ui.js";
@@ -266,6 +267,7 @@ function settingsSheet() {
   ${row("글꼴", seg("serif", [[true, "명조"], [false, "고딕"]]))}${hy ? "" : row("낱말 풀이 밑줄", seg("gloss", [[true, "보기"], [false, "숨기기"]]))}
   <h3>화면</h3>${seg("theme", [["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]], "wide")}
   <h3>말씀 카드 배경</h3>${M.themePicker()}
+  <h3>알림</h3><div class="list">${N.row()}</div>
   <h3>함께</h3><div class="list"><button class="row" data-a="invite-sheet"><span class="grow"><strong>친구 초대하기</strong><small>말씀 나누기</small></span>${icon("gift")}</button><button class="row" data-a="login-sheet"><span class="grow"><strong>로그인 (선택)</strong><small>하지 않아도 모두 쓸 수 있어요</small></span>${icon("user")}</button></div>`, { label: "설정", onClose: () => { if (T.playing("preview")) T.stop(); if (location.hash === "#/me") refresh(); } });
   const vo = $("#vo", el), vn = $("#vn", el), box = $("#vfile", el), pv = $(".preview", el);
   const voices = async () => {
@@ -336,6 +338,14 @@ function sure(title, text, yes, fn) {
   $("#yes", el).onclick = fn;
 }
 
+// ── 말씀 알림 ──
+async function pushSheet() {
+  await N.check();
+  openSheet(N.sheetHTML(), { label: "아침·점심·저녁 말씀 알림", onClose: () => { if (/^#?$|^#\/(today|me)/.test(location.hash)) refresh(); } });
+}
+function repaintPush() { N.repaint($("#overlay")); }
+function pushChanged() { save(); repaintPush(); N.sync().catch(() => toast("바꾼 시각을 저장하지 못했어요. 다음에 열 때 다시 보낼게요")); }
+
 // ── 로그인 ──
 async function loginSheet() {
   if (!authReady()) return void openSheet(M.loginHTML(null), { label: "로그인" });
@@ -397,6 +407,21 @@ const A = {
   name: () => openSheet(H.nameSheet(), { label: "기도문에 들어가는 이름" }),
   "name-skip": () => { S.name = ""; S.asked = true; save(); dismiss(); refresh(); },
   ics: () => { saveFile(new Blob([prayerICS(appUrl())], { type: "text/calendar;charset=utf-8" }), "prayer-times.ics"); toast("캘린더 파일을 만들었어요. 열면 기도 시간이 들어가요"); },
+  "push-sheet": pushSheet,
+  "push-later": () => { N.later(); refresh(); },
+  "push-on": async (d, el) => {
+    el.disabled = true;
+    try { if (await N.turnOn() === "on") toast("말씀 알림을 켰어요"); } catch { toast("알림을 켜지 못했어요. 잠시 뒤 다시 해 주세요"); }
+    repaintPush();
+  },
+  "push-off": async (d, el) => {
+    el.disabled = true;
+    try { await N.turnOff(); toast("말씀 알림을 껐어요"); } catch { toast("알림을 끄지 못했어요. 잠시 뒤 다시 해 주세요"); }
+    repaintPush();
+  },
+  "push-test": () => N.test().catch(() => toast("시험 알림을 보내지 못했어요")),
+  "push-check": async () => { toast(await N.check() === "denied" ? "아직 알림이 막혀 있어요" : "이제 알림을 받을 수 있어요"); repaintPush(); },
+  "push-slot": (d, el) => { const on = S.push.enabled[d.k] = !S.push.enabled[d.k]; el.setAttribute("aria-checked", on); pushChanged(); },
   "invite-sheet": M.inviteSheet,
   invite: async () => {
     if (!navigator.share) return A["invite-copy"]();
@@ -421,7 +446,7 @@ const A = {
     try { await (await import("./auth.js")).deleteAccount(); toast("계정을 삭제했어요"); } catch { toast("계정을 삭제하지 못했어요. 잠시 뒤 다시 해 주세요"); }
     dismiss(); refresh();
   }),
-  wipe: () => sure("이 기기의 기록을 지울까요?", "읽은 장, 메모, 형광펜, 기도 기록, 말씀 동행과 레벨이 모두 지워지고 되돌릴 수 없어요. 필요하면 먼저 백업 파일을 만들어 두세요.", "모두 지우기", () => { replaceAll(null); localStorage.removeItem("bh1"); location.replace(appUrl()); }),
+  wipe: () => sure("이 기기의 기록을 지울까요?", "읽은 장, 메모, 형광펜, 기도 기록, 말씀 동행과 레벨이 모두 지워지고 되돌릴 수 없어요. 말씀 알림도 꺼져요. 필요하면 먼저 백업 파일을 만들어 두세요.", "모두 지우기", async () => { await N.turnOff().catch(() => {}); replaceAll(null); localStorage.removeItem("bh1"); location.replace(appUrl()); }),
   "table-b": (d) => {
     const b = +d.b, bk = D.books[b - 1];
     const el = openSheet(`<h2>${bk.n}</h2><p class="fine">읽은 장을 눌러 표시하세요.</p><div class="grid6">${bk.v.map((_, i) => `<button data-k="${b}.${i + 1}" aria-pressed="${!!S.read[`${b}.${i + 1}`]}">${i + 1}</button>`).join("")}</div><a class="btn soft wide" href="#/bible/${b}/1">${bk.n} 읽기</a>`, { label: `${bk.n} 통독표`, onClose: refresh });
@@ -478,7 +503,7 @@ document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".v")) { e.preventDefault(); verseSheet(here.b, here.c, +e.target.dataset.v); }
   const sh = $(".sheet");
   if (e.key === "Tab" && sh) { // 창 밖으로 초점이 새지 않게
-    const f = $$("a[href],button:not([disabled]),input,textarea,[tabindex='0']", sh).filter((x) => x.offsetParent), a = document.activeElement;
+    const f = $$("a[href],button:not([disabled]),input,select,textarea,[tabindex='0']", sh).filter((x) => x.offsetParent), a = document.activeElement;
     if (!f.length) return;
     if (e.shiftKey ? a === f[0] || a === sh : a === f.at(-1)) { e.preventDefault(); (e.shiftKey ? f.at(-1) : f[0]).focus(); }
   }
@@ -498,12 +523,13 @@ document.addEventListener("submit", (e) => {
 });
 document.addEventListener("input", (e) => { if (e.target.id === "hq") drawHymns(); });
 document.addEventListener("change", async (e) => {
+  if (e.target.dataset.push) { S.push.times[e.target.dataset.push] = e.target.value; return pushChanged(); }
   if (e.target.id !== "imp" || !e.target.files[0]) return;
   try {
     const raw = JSON.parse(await e.target.files[0].text());
     if (!raw?.set || !raw?.read) throw new Error("형식");
     const el = openSheet('<h2>백업 기록으로 바꿀까요?</h2><p>지금 이 기기의 책갈피, 메모, 읽은 기록이 백업 파일의 내용으로 바뀌어요.</p><div class="two"><button class="btn" id="iy">바꾸기</button><button class="btn soft" data-a="close">취소</button></div>', { label: "백업 불러오기" });
-    $("#iy", el).onclick = () => { if (replaceAll(raw)) toast("기록을 불러왔어요"); applyTheme(); go("#/me"); };
+    $("#iy", el).onclick = () => { if (replaceAll(raw)) toast("기록을 불러왔어요"); N.sync().catch(() => {}); applyTheme(); go("#/me"); };
   } catch { toast("이 앱에서 만든 백업 파일이 아니에요"); }
   e.target.value = "";
 });
@@ -517,6 +543,7 @@ async function boot() {
     return;
   }
   await route();
+  N.start().then(() => { if (!$("#stage") && !$(".sheet") && /^#?$|^#\/(today|me)/.test(location.hash)) refresh(); });
 }
 $("#tabs").innerHTML = TABS.map(([id, l, i]) => `<a href="#/${id}" data-t="${id}">${icon(i)}<span>${l}</span></a>`).join("");
 if (history.state?.sheet) history.replaceState(null, "");

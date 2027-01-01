@@ -18,6 +18,7 @@ const short = (t) => t.replace(/^0/, "");
 const chosen = (p) => Object.keys(WHEN).filter((k) => p.enabled[k]);
 export const summary = (st, p) => st === "on" && chosen(p).length ? chosen(p).map((k) => `${WHEN[k]} ${short(p.times[k])}`).join(" · ") : "꺼짐";
 export const showBanner = (st, p, now = Date.now()) => ["default", "ios", "off"].includes(st) && !(now < p.hide);
+export const showIntro = (st, p) => st === "default" && !p.intro; // 아직 묻기 전이고 처음일 때만
 
 let state, queue = Promise.resolve();
 export const status = () => summary(state, S.push);
@@ -76,6 +77,11 @@ export async function test() {
 
 // ── 화면 ──
 export const banner = () => showBanner(state, S.push) ? `<section class="card pbn">${icon("bell")}<div class="grow"><h2>아침·점심·저녁 말씀 알림 받아보실래요?</h2><div class="two"><button class="btn" data-a="push-sheet">알림 켜기</button><button class="btn soft" data-a="push-later">나중에</button></div></div></section>` : "";
+// 첫 실행 때 한 번만 여는 안내. 휴대폰의 권한 창은 이 단추를 눌렀을 때만 뜬다
+export const wantIntro = () => showIntro(state, S.push);
+export const introSeen = () => { S.push.intro = 1; save(); };
+export const introHTML = () => `<div id="intro"><h2>아침 · 점심 · 저녁, 말씀을 전해드릴까요?</h2><p class="lead">하루 세 번(기본 06·12·21시) 짧은 말씀 한 줄을 보내드려요. 시간은 언제든 바꿀 수 있어요.</p><button class="btn wide" data-a="push-on">${icon("bell")}말씀 알림 받기</button><button class="btn soft wide" data-a="close">나중에</button></div>`;
+export const introLater = () => { if (state === "default") later(); }; // 고르지 않고 닫았으면 오늘의 배너도 사흘 쉰다
 export const row = () => `<button class="row" data-a="push-sheet"><span class="grow"><strong>아침·점심·저녁 말씀 알림</strong><small>${status()}</small></span>${icon("bell")}</button>`;
 
 const ICS = `<button class="btn soft wide" data-a="ics">${icon("cal")}휴대폰 캘린더로 알림 받기 (.ics)</button>`;

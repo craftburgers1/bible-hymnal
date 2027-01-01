@@ -149,9 +149,9 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
 {
   const N = await import("../js/push.js"), F = await import("../functions/push.js"), rd = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8"), idx = rd("functions/index.js");
   // 기본 시각은 하루 세 때 기도와 같고, 30분 단위만 받는다
-  const P = sanitize(null).push; assert.deepEqual(P, { times: { m: "06:00", d: "12:00", n: "21:00" }, enabled: { m: true, d: true, n: true }, hide: 0, synced: "" }); for (const s of Y.SLOTS) assert.equal(+P.times[s.k].slice(0, 2), s.h);
+  const P = sanitize(null).push; assert.deepEqual(P, { times: { m: "06:00", d: "12:00", n: "21:00" }, enabled: { m: true, d: true, n: true }, hide: 0, synced: "", intro: 0 }); for (const s of Y.SLOTS) assert.equal(+P.times[s.k].slice(0, 2), s.h);
   assert.deepEqual([N.TIMES.length, N.TIMES[0], N.TIMES[1], N.TIMES[47]], [48, "00:00", "00:30", "23:30"]);
-  assert.deepEqual(sanitize({ push: { times: { m: "06:15", d: "13:30", n: 9 }, enabled: { m: false, d: "x" }, hide: 9e15, synced: "<b>" } }).push, { times: { m: "06:00", d: "13:30", n: "21:00" }, enabled: { m: false, d: true, n: true }, hide: 0, synced: "" });
+  assert.deepEqual(sanitize({ push: { times: { m: "06:15", d: "13:30", n: 9 }, enabled: { m: false, d: "x" }, hide: 9e15, synced: "<b>" } }).push, { times: { m: "06:00", d: "13:30", n: "21:00" }, enabled: { m: false, d: true, n: true }, hide: 0, synced: "", intro: 0 });
   // 상태와 문구
   const st = (o) => N.stateOf({ ios: false, standalone: false, supported: true, permission: "default", subscribed: false, ...o });
   assert.deepEqual([st({}), st({ permission: "denied" }), st({ permission: "granted" }), st({ permission: "granted", subscribed: true }), st({ supported: false }), st({ ios: true, supported: false }), st({ ios: true, standalone: true })], ["default", "denied", "off", "on", "unsupported", "ios", "default"]);
@@ -159,6 +159,12 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   assert.equal(N.summary("on", P), "아침 6:00 · 점심 12:00 · 저녁 21:00"); assert.equal(N.summary("off", P), "꺼짐"); assert.equal(N.summary("on", { ...P, enabled: { m: false, d: false, n: false } }), "꺼짐");
   assert.deepEqual(["default", "on", "denied", "unsupported", undefined].map((s) => N.showBanner(s, P, 5)), [true, false, false, false, false]); assert.deepEqual([9, 10].map((t) => N.showBanner("default", { ...P, hide: 10 }, t)), [false, true]);
   for (const [s, t, a] of [["default", "위쪽 창에서 [허용]을 눌러 주세요.", "push-on"], ["denied", "주소창 왼쪽의 자물쇠", "push-check"], ["ios", "[공유 → 홈 화면에 추가]를 해야", "ics"], ["on", "오늘부터 아침·점심·저녁 말씀이 도착해요.", "push-test"], ["unsupported", "이 브라우저에서는 알림을 보낼 수 없어요.", "ics"]]) { const h = N.statusHTML(s, P, "chrome"); assert.ok(h.includes(t) && h.includes(`data-a="${a}"`), s); }
+  // 첫 실행 안내: 묻기 전이고 처음일 때만. 권한은 단추를 누른 그 자리에서 바로 묻는다
+  assert.deepEqual(["default", "on", "off", "denied", "ios", "unsupported", undefined].map((s) => N.showIntro(s, P)), [true, false, false, false, false, false, false]); assert.equal(N.showIntro("default", { ...P, intro: 1 }), false);
+  assert.deepEqual([1, 0, true, "1", 2].map((intro) => sanitize({ push: { intro } }).push.intro), [1, 0, 0, 0, 0]);
+  for (const t of ["아침 · 점심 · 저녁, 말씀을 전해드릴까요?", "하루 세 번(기본 06·12·21시) 짧은 말씀 한 줄을 보내드려요. 시간은 언제든 바꿀 수 있어요.", 'data-a="push-on"', "말씀 알림 받기", "나중에"]) assert.ok(N.introHTML().includes(t), t);
+  assert.match(rd("js/push.js"), /async function turnOn\(\) \{\n  await Notification\.requestPermission\(\)/); assert.equal(rd("js/push.js").match(/requestPermission\(/g).length, 1);
+  assert.ok(idx.includes('import { setVapidDetails, sendNotification } from "web-push";') && !idx.includes("webpush")); // web-push 4는 default export가 없다
   // 서버: 받은 값 검사
   const ok = { subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } }, times: P.times, enabled: P.enabled }, mod = (f) => { const b = structuredClone(ok); f(b); return F.readSub(b); };
   assert.deepEqual(F.readSub({ ...ok, extra: 1 }), { ...ok.subscription, times: P.times, enabled: P.enabled });

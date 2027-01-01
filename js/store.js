@@ -8,8 +8,8 @@ const DEFAULTS = {
   pray: {}, quiz: {}, prov: {}, psalm: {}, recent: [], qz: null, name: "", asked: false,
   // 자람과 초대: 체험을 시작한 때, 연속 보너스를 받은 때, 끝까지 들은 날, 내 초대 코드, 나를 초대한 코드
   trial: null, bonus: {}, heard: {}, code: "", ref: "",
-  // 말씀 알림: 때마다의 시각과 켬·끔, 배너를 숨겨 둘 때까지, 서버에 마지막으로 저장한 날
-  push: { times: { m: "06:00", d: "12:00", n: "21:00" }, enabled: { m: true, d: true, n: true }, hide: 0, synced: "" },
+  // 말씀 알림: 때마다의 시각과 켬·끔, 배너를 숨겨 둘 때까지, 서버에 마지막으로 저장한 날, 첫 안내를 보았는지
+  push: { times: { m: "06:00", d: "12:00", n: "21:00" }, enabled: { m: true, d: true, n: true }, hide: 0, synced: "", intro: 0 },
 };
 const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
 
@@ -63,6 +63,7 @@ export function sanitize(raw) {
       if (typeof raw.push.enabled?.[k] === "boolean") out.push.enabled[k] = raw.push.enabled[k];
     }
     if (num(raw.push.hide) && raw.push.hide < Date.now() + 4 * 864e5) out.push.hide = raw.push.hide;
+    if (raw.push.intro === 1) out.push.intro = 1;
     if (day(raw.push.synced)) out.push.synced = raw.push.synced;
   }
   return out;

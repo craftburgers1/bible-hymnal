@@ -343,7 +343,12 @@ async function pushSheet() {
   await N.check();
   openSheet(N.sheetHTML(), { label: "아침·점심·저녁 말씀 알림", onClose: () => { if (/^#?$|^#\/(today|me)/.test(location.hash)) refresh(); } });
 }
-function repaintPush() { N.repaint($("#overlay")); }
+function introSheet() {
+  N.introSeen(); // 어떻게 닫든 다시 열지 않는다
+  openSheet(N.introHTML(), { label: "말씀 알림 안내", onClose: () => { N.introLater(); refresh(); } });
+}
+// 첫 안내에서 눌렀으면 그 자리를 결과에 맞는 설정 창으로 바꾼다
+function repaintPush() { if ($("#intro")) $("#overlay .sheet-in").innerHTML = N.sheetHTML(); else N.repaint($("#overlay")); }
 function pushChanged() { save(); repaintPush(); N.sync().catch(() => toast("바꾼 시각을 저장하지 못했어요. 다음에 열 때 다시 보낼게요")); }
 
 // ── 로그인 ──
@@ -542,8 +547,9 @@ async function boot() {
     view.innerHTML = '<div class="empty"><p>앱을 불러오지 못했어요.</p><p>인터넷 연결을 확인해 주세요.</p><button class="btn" data-a="retry">다시 시도</button></div>';
     return;
   }
+  const card = location.hash.startsWith("#/ask/"); // 말씀 카드로 바로 들어온 날은 첫 안내를 다음으로 미룬다
   await route();
-  N.start().then(() => { if (!$("#stage") && !$(".sheet") && /^#?$|^#\/(today|me)/.test(location.hash)) refresh(); });
+  N.start().then(() => { if ($("#stage") || $(".sheet")) return; if (N.wantIntro() && !card) introSheet(); else if (/^#?$|^#\/(today|me)/.test(location.hash)) refresh(); });
 }
 $("#tabs").innerHTML = TABS.map(([id, l, i]) => `<a href="#/${id}" data-t="${id}">${icon(i)}<span>${l}</span></a>`).join("");
 if (history.state?.sheet) history.replaceState(null, "");

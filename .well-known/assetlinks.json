@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.cockpitstudio.biblebyme",
+      "sha256_cert_fingerprints": [
+        "DE:1E:E8:E5:A8:3C:D5:27:3B:EB:2C:BD:55:25:FB:85:7F:65:88:3A:01:22:CF:A8:DC:5D:49:36:01:96:83:FB",
+        "99:19:5C:9A:BA:C8:35:90:EF:74:BB:4F:87:7E:F3:43:A5:0C:34:10:B0:FA:C6:D4:05:DA:A9:51:08:0B:AD:49"
+      ]
+    }
+  }
+]

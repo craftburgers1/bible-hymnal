@@ -112,5 +112,13 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, INVIT
 // 새 기록도 모양이 맞는 것만
 { const s = sanitize({ pray: { "2027-01-01": "mn", "2027-01-02": "mm", "2027-01-03": "<b>" }, quiz: { "2027-01-01": 1, x: 1 }, prov: { "2027-01-01": 32, "2027-01-02": 2 }, psalm: { "2027-01-01": 150 }, recent: ["40.3", "<i>", 5], qz: { d: "2027-01-01", i: 9 }, name: " 가나다라마바사아자차카타파하 " });
   assert.deepEqual([s.pray, s.quiz, s.prov, s.psalm, s.recent, s.qz, s.name], [{ "2027-01-01": "mn" }, { "2027-01-01": 1 }, { "2027-01-02": 2 }, { "2027-01-01": 150 }, ["40.3"], null, "가나다라마바사아자차카타"]); }
+
+// 읽어주기: 나눈 토막을 이으면 원문 그대로이고, 어느 토막도 15초를 넘길 만큼 길지 않다
+const V = await import("../js/tts.js");
+D.books.forEach((b, i) => J(`search/${i + 1}.json`).flat().filter(Boolean).forEach((t) => { const p = V.splitText(t); assert.equal(p.join(" "), t.trim().split(/\s+/).join(" ")); assert.ok(p.every((x) => x.length <= 70), t); }));
+assert.deepEqual(V.splitText("감사합니다. 오늘도 함께해 주세요! 아멘"), ["감사합니다.", "오늘도 함께해 주세요!", "아멘"]); assert.deepEqual(V.splitText("  "), []);
+assert.equal(V.sayRef("빌립보서 4:6-7 "), "빌립보서 4장 6절에서 7절"); assert.equal(V.sayRef("시편 23:1"), "시편 23편 1절");
+assert.deepEqual(V.koVoices([{ lang: "ko-KR" }, { lang: "ko_KR" }, { lang: "en-US" }, { lang: "kok-IN" }, { lang: "ko" }]).length, 3);
+{ const g = (set) => { const s = sanitize({ set }).set; return [s.rate, s.voice, s.next]; }; assert.deepEqual(g({ rate: 1.2, voice: "x", next: false }), [1.2, "x", false]); assert.deepEqual(g({ rate: 9, voice: 3, next: "y" }), [1, "", true]); assert.deepEqual(g({}), [1, "", true]); }
 console.log("매일:", dev.m.length, "일 × 3 기도 ·", quiz.length, "문항 ·", Y.BADGES.length, "배지 ·", Y.ARTS.length, "문양 ×", Y.PIECES, "조각");
 console.log("모두 통과:", n, "절 ·", D.hymns.length, "곡 ·", D.topics.length, "주제");

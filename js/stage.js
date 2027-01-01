@@ -1,6 +1,7 @@
 // 묻기의 응답: 어두운 무대 한가운데 말씀 카드 한 장. 금빛 베일을 긁거나 누르면 말씀이 드러난다.
 import { $, esc, icon, calm, toast, copyText } from "./ui.js";
 import { drawAnswer, saveImage, shareImage } from "./card.js";
+import { listenBtn, follow, stop } from "./tts.js";
 
 const EASE = "cubic-bezier(.22,1,.36,1)", OPEN_AT = 0.4;
 export const T = { gather: 800, rise: 900, melt: 800, word: 700 };
@@ -20,6 +21,7 @@ export function scratchMap(w, h, r, nx = 10, ny = 14) {
 }
 export const wordStep = (n) => Math.min(70, 1500 / n);
 
+const FACE = ".s-front .scr,.s-front .s-ref", BACK = ".s-back .a,.s-back .medit p,.s-back .pray p";
 let live = null; // 떠 있는 무대의 뒷정리
 export const stageOpen = () => !!live;
 export function closeStage() {
@@ -35,7 +37,7 @@ export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과
   const st = document.createElement("section");
   st.id = "stage"; st.tabIndex = -1;
   st.setAttribute("role", "dialog"); st.setAttribute("aria-modal", "true"); st.setAttribute("aria-label", "말씀 카드");
-  st.innerHTML = `<div class="s-top"><button class="ic" id="sback" aria-label="오늘 화면으로 돌아가기">${icon("left")}</button></div>
+  st.innerHTML = `<div class="s-top"><button class="ic" id="sback" aria-label="오늘 화면으로 돌아가기">${icon("left")}</button>${listenBtn("stage", FACE)}</div>
   <div class="s-mid"><div class="s-glow">${"<i></i>".repeat(8)}</div><p class="s-wait" aria-hidden="true">마음에 맞는 말씀을 고르는 중…</p>
     <div class="s-tilt"><div class="s-flip">
       <article class="s-front" tabindex="-1" aria-label="${esc(ref)}"><i class="s-orn"></i><div class="s-box"><p class="scr">${esc(text)}</p></div><p class="s-ref">${esc(ref)}</p><i class="s-shine"></i><canvas class="s-foil" aria-hidden="true"></canvas></article>
@@ -53,6 +55,7 @@ export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과
   const play = (el, frames, o) => { const a = el.animate(frames, { easing: EASE, fill: "both", ...o }); anims.add(a); return a; };
   let state = "veil", raf = 0, blob, cx, scratch, ratio = 0, last = null, at = null;
   live = () => {
+    stop();
     ac.abort(); cancelAnimationFrame(raf); timers.forEach(clearTimeout); anims.forEach((a) => a.cancel());
     st.remove(); meta.content = tint;
     for (const id of ["#main", "#tabs"]) $(id).inert = false;
@@ -103,6 +106,8 @@ export function openStage({ text, ref, back, opened, more = "뒷면 · 묵상과
     const b = st.classList.toggle("flipped");
     front.inert = !b ? false : true; backEl.inert = !b;
     ctl.textContent = b ? "앞면 · 말씀 보기" : more;
+    q(".lsn").dataset.r = b ? BACK : FACE;
+    if (b) follow("stage", BACK); // 말씀을 듣다가 뒤집으면 묵상까지 이어 읽는다
     (b ? backEl : front).focus({ preventScroll: true });
   }
   const act = () => (state === "veil" ? openCard() : state === "opening" ? (timers.forEach(clearTimeout), settle()) : turn());

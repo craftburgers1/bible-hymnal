@@ -5,6 +5,7 @@ import { SLOTS, SLOT, slotNow, nextSlot, hms, prayerOf, fillName, proverbOf, psa
 import { PLUS, won } from "./plus.js";
 import { $, $$, esc, icon, toast, calm } from "./ui.js";
 import { head, backBtn } from "./views.js";
+import { listenBtn, stop } from "./tts.js";
 
 const KINDS = {
   prov: { name: "오늘의 잠언", icon: "scroll", of: proverbOf, unit: "장", note: (c) => `오늘 날짜와 같은 ${c}장에서 골랐어요` },
@@ -58,6 +59,7 @@ export async function prayView(k) {
   const p = prayerOf(await getJSON("data/devotional.json"), k), on = prayed(k);
   return head(s.name, "", backBtn("#/today")) + `
   <nav class="seg wide slots" aria-label="기도 시간">${SLOTS.map((x) => `<a href="#/pray/${x.k}" ${x.k === k ? 'aria-current="page"' : ""}>${prayed(x.k) ? icon("check") : ""}${x.short} ${x.h > 12 ? x.h - 12 : x.h}시</a>`).join("")}</nav>
+  ${listenBtn("pray", ".pslot .scr,.med,#ptext", "기도 듣기")}
   <section class="card day pslot"><small class="eyebrow">${icon(s.icon)}${s.sub}</small><p class="scr big">${esc(p.t)}</p><a class="ref" href="${refHash(p.r)}">${refName(p.r)} ${icon("right")}</a></section>
   <section class="card"><small class="eyebrow">묵상</small><p class="med">${esc(p.a)}</p></section>
   ${!S.name && !S.asked ? nameForm("기도문에 이름을 넣어 드릴까요?") : ""}
@@ -97,7 +99,7 @@ export function bless(name) {
 export async function wiseView(kind) {
   const K = KINDS[kind], x = K.of(await getJSON("data/wisdom.json")), q = readRef(x.r), log = S[kind], on = !!log[todayKey()], kinds = new Set(Object.values(log)).size;
   return head(K.name, "", backBtn("#/today")) + `
-  <section class="card day wise"><small class="eyebrow">${icon(K.icon)}${K.note(q.c)}</small><p class="scr big">${esc(x.t)}</p><a class="ref" href="${refHash(x.r)}">${refName(x.r)} ${icon("right")}</a>
+  <section class="card day wise"><small class="eyebrow">${icon(K.icon)}${K.note(q.c)}</small><p class="scr big">${esc(x.t)}</p><div class="vfoot"><a class="ref" href="${refHash(x.r)}">${refName(x.r)} ${icon("right")}</a>${listenBtn(kind, ".wise .scr,.wise .ref")}</div>
   ${on ? `<p class="pdone" role="status"><i>${icon("check")}</i><strong>오늘 말씀을 마음에 담았어요</strong></p>` : `<button class="btn wide amen" data-a="wise" data-kind="${kind}" data-c="${q.c}">아멘</button>`}
   <div class="two"><button class="btn soft" data-a="copy" data-r="${x.r}">${icon("copy")}복사</button><button class="btn soft" data-a="card" data-r="${x.r}">${icon("card")}말씀 카드</button></div></section>
   <a class="card go" href="#/bible/${q.b}/${q.c}"><span class="grow"><small class="eyebrow">이어서</small><strong>${refName({ b: q.b, c: q.c })} 전체 읽기</strong></span>${icon("right")}</a>
@@ -120,7 +122,7 @@ export async function quizView() {
     : question(list[run.i]);
   return head("오늘의 퀴즈", "", backBtn("#/today")) + bar + body + puzzleHTML() + `<p class="fine src">정답마다 개역한글판 근거 구절을 확인했어요.<br>문제와 보기는 AI의 도움으로 쓴 참고용 글이에요.</p>`;
 }
-const question = (q) => `<section class="card quiz"><div class="rowhead"><small class="eyebrow">${q.c} · ${["쉬움", "보통", "어려움"][q.lv - 1]}</small><button class="mini" data-a="say" hidden>${icon("sound")}읽어주기</button></div><h2>${esc(q.q)}</h2><div class="opts">${q.o.map((o, i) => `<button data-a="pick" data-i="${i}">${esc(o)}</button>`).join("")}</div><div id="qr" aria-live="polite"></div></section>`;
+const question = (q) => `<section class="card quiz"><div class="rowhead"><small class="eyebrow">${q.c} · ${["쉬움", "보통", "어려움"][q.lv - 1]}</small>${listenBtn("quiz", ".quiz h2,.opts button", "읽어주기")}</div><h2>${esc(q.q)}</h2><div class="opts">${q.o.map((o, i) => `<button data-a="pick" data-i="${i}">${esc(o)}</button>`).join("")}</div><div id="qr" aria-live="polite"></div></section>`;
 export function pickOption(i, btn) {
   const q = run?.list[run.i], box = $("#qr");
   if (!q || !box) return;
@@ -129,7 +131,7 @@ export function pickOption(i, btn) {
     box.innerHTML = '<p class="qmsg">다시 한번 골라 보세요. 천천히 해도 괜찮아요.</p>';
     return;
   }
-  hush();
+  stop();
   $$(".opts button").forEach((b) => { b.disabled = true; });
   btn.classList.add("yes");
   run.i++;
@@ -141,20 +143,6 @@ export function pickOption(i, btn) {
   $("button", box).focus({ preventScroll: true });
   box.scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
 }
-// 한국어 음성이 있는 기기에서만 읽어 주기 단추가 보인다.
-const voice = () => globalThis.speechSynthesis?.getVoices().find((v) => v.lang.replace("_", "-").startsWith("ko"));
-export const showVoice = () => { const b = $('[data-a="say"]'); if (b) b.hidden = !voice(); };
-globalThis.speechSynthesis?.addEventListener?.("voiceschanged", showVoice);
-export const hush = () => globalThis.speechSynthesis?.cancel();
-export function say() {
-  const q = run?.list[run.i], v = voice();
-  if (!q || !v) return;
-  hush();
-  const u = new SpeechSynthesisUtterance(`${q.q} ${q.o.map((o, i) => `${i + 1}번, ${o}.`).join(" ")}`);
-  u.voice = v; u.lang = "ko-KR"; u.rate = 0.95;
-  speechSynthesis.speak(u);
-}
-
 // ── 금빛 문양 ── 300×400 칸에 금선으로 그린 네 점. 열두 칸으로 나눠 하루 한 칸씩 드러난다.
 const turn = (n, f) => Array.from({ length: n }, (_, i) => f(i * 2 * Math.PI / n, i)).join("");
 const pt = (a, r, x = 150, y = 200) => `${(x + Math.cos(a) * r).toFixed(1)} ${(y + Math.sin(a) * r).toFixed(1)}`;

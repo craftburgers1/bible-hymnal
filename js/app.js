@@ -9,6 +9,7 @@ import { openStage, closeStage } from "./stage.js";
 import * as H from "./habit.js";
 import { cleanName, prayerICS } from "./daily.js";
 import { appUrl } from "./plus.js";
+import * as T from "./tts.js";
 import { $, $$, esc, icon, toast, openSheet, closeSheet, dismiss, rubberBand, copyText, calm } from "./ui.js";
 
 const main = $("#main"), view = $("#view");
@@ -26,7 +27,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme
 const isDark = () => document.documentElement.dataset.theme === "dark";
 
 // ── 화면 전환 ──
-async function route({ keep = false } = {}) {
+async function route({ keep = false, reading = false } = {}) {
+  if (!keep && !reading) T.stop(); // 화면을 옮기면 읽던 소리도 멈춘다
   if (!D.books.length) return booting ? undefined : boot(); // 데이터가 오기 전에 탭을 눌러도 boot가 끝나며 그 화면을 연다
   const my = ++seq, y = main.scrollTop;
   const [name = "today", ...a] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent).filter((x, i) => x || i);
@@ -58,9 +60,9 @@ async function route({ keep = false } = {}) {
   }
   if (my !== seq) return;
   here = h;
-  closeStage(); H.hush();
+  closeStage();
   view.innerHTML = out;
-  H.showVoice();
+  T.sync();
   const tab = TAB_OF[p] || (TABS.some((t) => t[0] === p) ? p : "today");
   $$("#tabs a").forEach((x) => (x.dataset.t === tab ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
   if (keep) main.scrollTop = y;
@@ -157,6 +159,7 @@ function go(hash) {
 
 // ── 통합 찾기 ──
 function searchSheet(q0 = "") {
+  T.stop();
   let run = 0;
   const el = openSheet(`<div class="stop"><label class="field">${icon("search")}<input id="sq" type="search" autocomplete="off" enterkeyhint="search" maxlength="60" aria-label="찾기" placeholder="롬 8:28 · ㅊㅅㄱ · 지친 하루 끝"></label><button class="ic" data-a="close" aria-label="닫기">${icon("x")}</button></div><div id="sr"></div>`, { full: true, label: "찾기" });
   const inp = $("#sq", el), box = $("#sr", el);
@@ -223,6 +226,58 @@ function typeSheet() {
   });
 }
 
+// ── 듣기 ── 성경은 절마다 금빛으로 짚어 가며 읽고, 탭 막대 위에 작은 재생 막대를 띄운다.
+T.hook("bible", {
+  items: verses,
+  onItem(x, quiet) {
+    let bar = $("#player");
+    if (!bar) {
+      bar = Object.assign(document.createElement("section"), { id: "player", ariaLabel: "읽어주기" });
+      bar.innerHTML = `<p><b></b><small></small></p><button class="lbtn rate" data-a="rate"></button>${T.listenBtn("bible", "")}`;
+      document.body.append(bar); document.body.classList.add("reading");
+      T.paint();
+    }
+    const { n } = D.books[here.b - 1];
+    $("b", bar).textContent = n; $("small", bar).textContent = `${chName(here.b, here.c).slice(n.length + 1)} ${x.no}절`;
+    $$(".v.now").forEach((e) => e.classList.remove("now"));
+    const v = $(`#v${x.v}`, view);
+    if (!v) return;
+    v.classList.add("now");
+    const r = v.getBoundingClientRect(), low = bar.getBoundingClientRect().top - 16;
+    if (!quiet && (r.top < 70 || r.bottom > low)) main.scrollBy({ top: r.top - Math.max(80, (low - r.height) / 3), behavior: calm() ? "auto" : "smooth" });
+  },
+  async onEnd() {
+    let { b, c } = here;
+    if (!S.set.next) return null;
+    if (c < D.books[b - 1].v.length) c++; else if (b < 66) { b++; c = 1; } else return null;
+    history.replaceState(null, "", `#/bible/${b}/${c}`); // 여러 장을 들어도 뒤로가기 한 번이면 처음 자리로
+    await route({ reading: true });
+    return here.b === b && here.c === c ? T.packItems(verses()) : null;
+  },
+  onStop() { $("#player")?.remove(); document.body.classList.remove("reading"); $$(".v.now").forEach((e) => e.classList.remove("now")); },
+});
+function verses() { return $$(".scripture .v", view).map((e) => ({ v: +e.dataset.v, no: $("sup", e).textContent, text: $(".t", e).textContent })); }
+function voiceSheet() {
+  const s = S.set, seg = (k, list) => `<div class="seg">${list.map(([v, l]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${l}</button>`).join("")}</div>`;
+  const el = openSheet(`<h2>읽어주기</h2><p class="scr preview">여호와는 나의 목자시니 <br>내가 부족함이 없으리로다</p>${T.listenBtn("preview", ".sheet .preview", "들어 보기")}
+  <div class="row"><span class="grow">속도</span>${seg("rate", T.RATES.map((r) => [r, `${r.toFixed(1)}배`]))}</div><div id="vo"></div>
+  <div class="row"><span class="grow">다음 장 이어 듣기</span>${seg("next", [[true, "켜기"], [false, "끄기"]])}</div>
+  <p class="fine" id="vn">휴대폰에 들어 있는 한국어 음성으로 읽어요. 무음 모드라면 소리가 나지 않을 수 있어요.</p>`, { label: "읽어주기", onClose: () => { T.stop(); if (location.hash === "#/me") refresh(); } });
+  T.ready().then((ok) => {
+    if (!el.isConnected) return;
+    if (!ok) { $("#vn", el).textContent = `${T.NO_VOICE}. 휴대폰 설정에서 한국어 음성을 내려받거나 크롬·사파리로 열어 보세요.`; return; }
+    const l = T.koVoices();
+    if (l.length > 1) $("#vo", el).innerHTML = `<label class="row"><span class="grow">목소리</span><select id="vs">${l.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voice ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>`;
+  });
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-k]");
+    if (!b) return;
+    if (b.dataset.k === "rate") T.setRate(+b.dataset.v); else { s.next = b.dataset.v === "true"; save(); }
+    $$("button", b.parentNode).forEach((x) => x.setAttribute("aria-pressed", x === b));
+  });
+  el.addEventListener("change", (e) => { if (e.target.id === "vs") T.setVoice(e.target.value); });
+}
+
 // ── 묻기 ──
 let askNo = 0;
 async function doAsk(q, box) {
@@ -248,7 +303,7 @@ const A = {
   theme: () => { S.set.theme = isDark() ? "light" : "dark"; save(); applyTheme(); },
   "set-theme": (d) => { S.set.theme = d.t; save(); applyTheme(); refresh(); },
   seen: () => { S.seen = true; save(); route(); },
-  worship: () => { const l = S.last || { b: 43, c: 1 }; openWorship(here.h ? { b: l.b, c: l.c, h: here.h } : { b: here.b || l.b, c: here.c || l.c, h: null }).catch(() => toast("본문을 불러오지 못했어요")); },
+  worship: () => { T.stop(); const l = S.last || { b: 43, c: 1 }; openWorship(here.h ? { b: l.b, c: l.c, h: here.h } : { b: here.b || l.b, c: here.c || l.c, h: null }).catch(() => toast("본문을 불러오지 못했어요")); },
   card: (d) => openCard(d.r, { wall: !!d.wall, dark: isDark() }).catch(() => toast("본문을 불러오지 못했어요")),
   memo: (d) => memoSheet(d.r),
   hl: (d) => { if (d.c) S.hl[d.id] = d.c; else delete S.hl[d.id]; save(); dismiss(); refresh(); },
@@ -264,7 +319,9 @@ const A = {
   read: (d) => { const on = !S.read[d.k], r = H.gain(() => markRead(d.k, on)); if (r.ok) toast(r.badge || (on ? "한 장을 더 걸었어요" : "읽음 표시를 지웠어요")); refresh(); },
   amen: (d, el) => H.amen(d.k, el),
   wise: (d) => { H.wiseDone(d.kind, d.c); refresh(); },
-  pick: (d, el) => H.pickOption(+d.i, el), qnext: () => route(), say: H.say,
+  pick: (d, el) => H.pickOption(+d.i, el), qnext: () => route(),
+  listen: (d, el) => T.listen(el), unlisten: T.stop, rate: T.nextRate, voice: voiceSheet,
+  "auto-next": (d, el) => { S.set.next = !S.set.next; save(); el.setAttribute("aria-pressed", S.set.next); },
   cal: (d) => { H.moveMonth(+d.n); refresh(); }, "cal-day": (d) => { H.chooseDay(d.k); refresh(); },
   name: () => openSheet(H.nameSheet(), { label: "기도문에 들어가는 이름" }),
   "name-skip": () => { S.name = ""; S.asked = true; save(); dismiss(); refresh(); },

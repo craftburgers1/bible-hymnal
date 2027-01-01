@@ -1,7 +1,7 @@
 // 기록은 이 기기의 localStorage에만 저장한다. 서버 전송 없음.
 const KEY = "bh1";
 const DEFAULTS = {
-  set: { theme: "auto", fs: 19, lh: 1.95, serif: true, gloss: true, hfs: 20, hlh: 1.8, align: "center", rate: 1, voice: "", next: true, engine: "pulip", tone: 1 },
+  set: { theme: "auto", fs: 19, lh: 1.95, serif: true, gloss: true, hfs: 20, hlh: 1.8, align: "center", rate: 0.85, rateV: 2, voice: "", next: true, engine: "pulip", tone: 1 },
   last: null, hl: {}, bm: {}, memo: {}, read: {}, days: {}, fav: [], plans: {}, seen: false,
   // 습관: 날짜별 기도(m·d·n), 마친 퀴즈, 읽은 잠언 장·시편 편, 최근 읽은 장, 풀던 문제, 기도문에 넣을 이름
   pray: {}, quiz: {}, prov: {}, psalm: {}, recent: [], qz: null, name: "", asked: false,
@@ -16,7 +16,10 @@ export function sanitize(raw) {
   const V = /^\d{1,2}\.\d{1,3}\.\d{1,3}$/, D = /^\d{4}-\d\d-\d\d$/, num = Number.isFinite, day = (v) => D.test(v);
   if (isObj(raw.set)) for (const k in out.set) if (typeof raw.set[k] === typeof out.set[k]) out.set[k] = raw.set[k];
   if (!["auto", "light", "dark"].includes(out.set.theme)) out.set.theme = "auto";
-  if (![0.8, 1, 1.2].includes(out.set.rate)) out.set.rate = 1;
+  // 2027-01-01 이전 저장본(rateV 없음)의 속도를 더 차분한 새 단계로 한 번 옮긴다
+  if (raw.set?.rateV !== 2) out.set.rate = { 0.8: 0.85, 1: 0.85, 1.2: 1.15 }[raw.set?.rate];
+  out.set.rateV = 2;
+  if (![0.7, 0.85, 1, 1.15].includes(out.set.rate)) out.set.rate = 0.85;
   if (!["pulip", "device"].includes(out.set.engine)) out.set.engine = "pulip";
   if (![0, 1, 2].includes(out.set.tone)) out.set.tone = 1;
   out.set.voice = out.set.voice.slice(0, 200);
@@ -43,8 +46,9 @@ export function sanitize(raw) {
   return out;
 }
 
+let moved = false; // 옛 저장본의 속도를 옮겼으면 바로 남긴다
 function load() {
-  try { return sanitize(JSON.parse(localStorage.getItem(KEY))); } catch { return sanitize(null); }
+  try { const raw = JSON.parse(localStorage.getItem(KEY)); moved = isObj(raw?.set) && raw.set.rateV !== 2; return sanitize(raw); } catch { return sanitize(null); }
 }
 export const S = load();
 let onFail = () => {};
@@ -52,6 +56,7 @@ export const onSaveFail = (f) => { onFail = f; };
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch { onFail(); return false; }
 }
+if (moved) save();
 export function replaceAll(raw) { Object.assign(S, sanitize(raw)); return save(); }
 
 export function dayKey(d = new Date()) {

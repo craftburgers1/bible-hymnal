@@ -4,7 +4,8 @@ import { S, save } from "./store.js";
 import { $, $$, icon, toast } from "./ui.js";
 import * as P from "./pulip.js";
 
-export const RATES = [0.8, 1, 1.2];
+export const RATES = [0.7, 0.85, 1, 1.15];
+export const rateText = (r = S.set.rate) => `${Number.isInteger(r) ? r.toFixed(1) : r}배`;
 export const NO_VOICE = "이 기기 브라우저에서는 음성 읽기를 지원하지 않아요";
 const synth = globalThis.speechSynthesis;
 
@@ -81,7 +82,7 @@ async function speak() {
     return speak();
   }
   if (!s.p) HOOKS[s.id]?.onItem?.(it);
-  const next = () => { if (my !== turn) return; src = null; if (++s.p >= it.parts.length) { s.i++; s.p = 0; } speak(); };
+  const next = () => { if (my !== turn) return; src = null; s.rest = 0.18; if (++s.p >= it.parts.length) { s.i++; s.p = 0; s.rest = 0.55; } speak(); };
   if (s.neural) return voiceOf(s, it, my, next);
   const u = utter = new SpeechSynthesisUtterance(it.parts[s.p]); // 변수에 잡아 두지 않으면 도중에 사라져 끝난 줄을 모른다
   u.voice = voice(); u.lang = "ko-KR"; u.rate = S.set.rate;
@@ -116,7 +117,8 @@ async function voiceOf(s, it, my, next) {
   buf.copyToChannel(pcm, 0);
   src = ctx.createBufferSource();
   src.buffer = buf; src.connect(ctx.destination); src.onended = next;
-  src.start(ctx.currentTime + (s.p ? 0.04 : s.i ? 0.22 : 0.02)); // 절과 절 사이는 숨 한 번
+  src.start(ctx.currentTime + (s.rest || 0.02)); // 절 사이 0.55초(다음 장 첫 절도), 절 안 토막 사이 0.18초. 막 누른 첫 소리만 바로
+  s.rest = 0;
 }
 // 읽는 동안 다음 두 토막을 미리 만든다. 장의 끝이면 다음 장 첫 절까지.
 function ahead(s) {
@@ -231,7 +233,7 @@ export function paint() {
     main.setAttribute("aria-label", t);
     x.hidden = !st; b.classList.toggle("on", !!st); b.classList.toggle("wait", st === "play" && !!now.wait);
   }
-  for (const r of $$(".rate")) { r.textContent = `${S.set.rate.toFixed(1)}배`; r.setAttribute("aria-label", `읽는 속도 ${S.set.rate.toFixed(1)}배, 누르면 바뀌어요`); }
+  for (const r of $$(".rate")) { r.textContent = rateText(); r.setAttribute("aria-label", `읽는 속도 ${rateText()}, 누르면 바뀌어요`); }
 }
 export function sync() {
   if (!now) return;

@@ -139,6 +139,9 @@ assert.ok(!PU.CACHE.startsWith("bh-") && !/vendor/.test(readFileSync(new URL("..
 { const s = sanitize({ set: { engine: "x", tone: 7 } }).set; assert.deepEqual([s.engine, s.tone], ["pulip", 1]); const t = sanitize({ set: { engine: "device", tone: 2 } }).set; assert.deepEqual([t.engine, t.tone], ["device", 2]); }
 assert.equal(V.sayRef("빌립보서 4:6-7 "), "빌립보서 4장 6절에서 7절"); assert.equal(V.sayRef("시편 23:1"), "시편 23편 1절");
 assert.deepEqual(V.koVoices([{ lang: "ko-KR" }, { lang: "ko_KR" }, { lang: "en-US" }, { lang: "kok-IN" }, { lang: "ko" }]).length, 3);
-{ const g = (set) => { const s = sanitize({ set }).set; return [s.rate, s.voice, s.next]; }; assert.deepEqual(g({ rate: 1.2, voice: "x", next: false }), [1.2, "x", false]); assert.deepEqual(g({ rate: 9, voice: 3, next: "y" }), [1, "", true]); assert.deepEqual(g({}), [1, "", true]); }
+{ const g = (set) => { const s = sanitize({ set }).set; return [s.rate, s.voice, s.next]; }; assert.deepEqual(g({ rate: 1.2, voice: "x", next: false }), [1.15, "x", false]); assert.deepEqual(g({ rate: 9, voice: 3, next: "y" }), [0.85, "", true]); assert.deepEqual(g({}), [0.85, "", true]); }
+// 속도: 옛 저장본(rateV 없음)만 한 번 옮기고, 새 저장본에서 고른 값은 그대로 둔다
+{ const r = (set) => { const s = sanitize({ set }).set; assert.equal(s.rateV, 2); return s.rate; }; assert.deepEqual([0.8, 1, 1.2, 0.7].map((rate) => r({ rate })), [0.85, 0.85, 1.15, 0.85]); for (const rate of V.RATES) { assert.equal(r({ rate, rateV: 2 }), rate); assert.equal(r(sanitize({ set: { rate, rateV: 2 } }).set), rate); } assert.equal(r({ rate: 1.2, rateV: 2 }), 0.85); assert.equal(r(sanitize({ set: { rate: 1 } }).set), 0.85); }
+assert.deepEqual(V.RATES.map((x) => V.rateText(x)), ["0.7배", "0.85배", "1.0배", "1.15배"]);
 console.log("매일:", dev.m.length, "일 × 3 기도 ·", quiz.length, "문항 ·", Y.BADGES.length, "배지 ·", Y.ARTS.length, "문양 ×", Y.PIECES, "조각");
 console.log("모두 통과:", n, "절 ·", D.hymns.length, "곡 ·", D.topics.length, "주제");

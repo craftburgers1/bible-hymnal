@@ -268,7 +268,7 @@ function voiceSheet() {
   const s = S.set, seg = (k, list, wide = "") => `<div class="seg ${wide}" role="group">${list.map(([v, l]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${l}</button>`).join("")}</div>`;
   const el = openSheet(`<h2>읽어주기</h2><p class="scr preview">여호와는 나의 목자시니 <br>내가 부족함이 없으리로다</p>${T.listenBtn("preview", ".sheet .preview", "들어 보기")}
   ${seg("engine", [["pulip", "자연스러운 음성<small>풀잎TTS</small>"], ["device", "휴대폰 기본 음성<small>내려받기 없음</small>"]], "wide two-line")}<div id="vo"></div>
-  <div class="row"><span class="grow">속도</span>${seg("rate", T.RATES.map((r) => [r, `${r.toFixed(1)}배`]))}</div>
+  <div class="row"><span class="grow">속도</span>${seg("rate", T.RATES.map((r) => [r, T.rateText(r)]))}</div>
   <div class="row"><span class="grow">다음 장 이어 듣기</span>${seg("next", [[true, "켜기"], [false, "끄기"]])}</div>
   <p class="fine" id="vn"></p>`, { label: "읽어주기", onClose: () => { T.stop(); if (location.hash === "#/me") refresh(); } });
   const vo = $("#vo", el), vn = $("#vn", el);

@@ -1,6 +1,6 @@
 import { S, dayKey, addDays, streak } from "./store.js";
 import { dayNo } from "./daily.js";
-import { listenBtn } from "./tts.js";
+import { listenBtn, rateText } from "./tts.js";
 import { loopCard, moodGrid, calendar, badgeRow } from "./habit.js";
 import { D, chapter, chName, refName, refHash, refText, readRef, findHymns, hymnsFor } from "./data.js";
 import { PLANS, STAGES, getPlan, nextDay } from "./plans.js";
@@ -165,7 +165,7 @@ export function me() {
   <h2 class="sec">설정</h2><div class="card list">
     <div class="row"><span class="grow"><strong>화면 색</strong></span><div class="seg">${[["auto", "자동"], ["light", "종이"], ["dark", "에스프레소"]].map(([k, l]) => `<button data-a="set-theme" data-t="${k}" aria-pressed="${S.set.theme === k}">${l}</button>`).join("")}</div></div>
     <button class="row" data-a="type"><span class="grow"><strong>글자 크기와 줄 간격</strong></span>${icon("right")}</button>
-    <button class="row" data-a="voice"><span class="grow"><strong>읽어주기</strong><small>${S.set.engine === "pulip" ? "자연스러운 음성" : "휴대폰 기본 음성"} · 속도 ${S.set.rate.toFixed(1)}배 · 다음 장 이어 듣기 ${S.set.next ? "켜짐" : "꺼짐"}</small></span>${icon("sound")}</button>
+    <button class="row" data-a="voice"><span class="grow"><strong>읽어주기</strong><small>${S.set.engine === "pulip" ? "자연스러운 음성" : "휴대폰 기본 음성"} · 속도 ${rateText()} · 다음 장 이어 듣기 ${S.set.next ? "켜짐" : "꺼짐"}</small></span>${icon("sound")}</button>
     <button class="row" data-a="offline"><span class="grow"><strong>성경 전체를 이 기기에 저장</strong><small id="off">인터넷 없이도 읽기 · 저장 공간 약 4.5MB (내려받기 약 1.3MB)</small></span>${icon("down")}</button>
     <button class="row" data-a="export"><span class="grow"><strong>내 기록 백업 파일 만들기</strong><small>기기를 바꾸거나 브라우저를 비우기 전에</small></span>${icon("share")}</button>
     <label class="row"><span class="grow"><strong>백업 파일 불러오기</strong><small>지금 기록을 백업 내용으로 바꿔요</small></span><input id="imp" class="vh" type="file" accept="application/json,.json">${icon("down")}</label></div>

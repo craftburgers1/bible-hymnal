@@ -1,8 +1,8 @@
 // 앱을 켤 때 한 번 펼쳐지는 말씀 화면. 앱은 뒤에서 그대로 준비되고, [아멘]을 누르면 걷힌다.
+// 예배 중에 켤 수 있으므로 소리는 내지 않는다.
 import { S } from "./store.js";
 import { getJSON, refName } from "./data.js";
 import { prayerOf, slotNow } from "./daily.js";
-import { playChime } from "./push.js";
 import { $, esc, calm } from "./ui.js";
 
 const SEEN = "bh-opening";
@@ -30,7 +30,6 @@ export function open(onClose) {
   document.body.append(el);
   for (const s of ["#main", "#tabs"]) $(s).inert = true;
   $(".op-b", el).focus({ preventScroll: true, focusVisible: false });
-  playChime();
 }
 export async function fill() {
   if (!el) return;

@@ -216,7 +216,7 @@ assert.deepEqual(PLUS, { PAYWALL_ENABLED: false, MONTH: 2990, YEAR: 29000, TRIAL
   for (const k of ["m", "d", "n"]) for (const x of dev[k]) { const h = O.verseHTML(x.t); assert.equal(h.replace(/<[^>]*>/g, ""), x.t); assert.ok(Math.max(...[...h.matchAll(/delay:([\d.]+)s/g)].map((m) => +m[1])) + .5 <= 1.2); }
   const h = O.openingHTML(dev.m[0].t, "요한복음 1:5"); for (const t of ['role="dialog"', 'aria-modal="true"', "요한복음 1:5", 'data-a="opening-amen"', "🙏</span> 아멘</button>"]) assert.ok(h.includes(t), t);
   assert.ok(/@media\(prefers-reduced-motion:reduce\)\{\*,\*:before,\*:after\{animation:none!important/.test(css) && /@keyframes op-w\{from\{/.test(css) && js.includes("now || calm()")); // 움직임을 줄인 설정이면 처음부터 다 보인다
-  assert.equal(js.match(/playChime\(\)/g).length, 1); assert.ok(/export function playChime\(\) \{\n  if \(!S\.sound\) return;/.test(rd("js/push.js"))); // 열 때 한 번, 종소리 설정을 따른다
+  assert.ok(!/playChime|Audio|\.play\(|prayer_chime|push\.js/.test(js)); assert.ok(app.includes("if (moved || amen) N.playChime();") && /export function playChime\(\) \{\n  if \(!S\.sound\) return;/.test(rd("js/push.js"))); // 앱을 켤 때는 언제나 무음이다. 기도 화면의 종소리는 그대로
   assert.match(rd("js/views.js"), /role="switch" aria-checked="\$\{S\.opening\}" aria-label="앱 켤 때 말씀 화면" data-a="opening-toggle"/); assert.equal(app.match(/O\.open\(/g).length, 1); assert.ok(app.includes("closeStage(); O.close(true);") && JSON.parse(rd("sw.js").match(/SHELL = (\[.*?\])/)[1]).includes("js/opening.js"));
 }
 // ── 말씀 알림 ──
